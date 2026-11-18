@@ -97,8 +97,6 @@ class LoginViewModel : ViewModel(){
                     return@addOnCompleteListener
                 }
                 val name = uiState.value.name.trim()
-                user.updateProfile(userProfileChangeRequest { displayName = name })
-
                 val userDoc = User(
                     name = name,
                     email = user.email
@@ -109,8 +107,12 @@ class LoginViewModel : ViewModel(){
                     .addOnSuccessListener { Log.d(TAG, "Utilizador gravado") }
                     .addOnFailureListener { e -> Log.w(TAG, "Erro a gravar o utilizador", e) }
 
-                _uiState.value = _uiState.value.copy(isLoading = false)
-                onSuccess()
+                // só avança quando o nome já ficou gravado no perfil
+                user.updateProfile(userProfileChangeRequest { displayName = name })
+                    .addOnCompleteListener {
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                        onSuccess()
+                    }
             }
     }
 }

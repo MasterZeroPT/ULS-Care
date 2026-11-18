@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        installAppCheck(this)
         Speaker.init(this)
         ReminderReceiver.createChannel(this)
 
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
             var showBars by remember { mutableStateOf(true) }
             var screenText by remember { mutableStateOf("") }
             var bigText by remember { mutableStateOf(preferences.getBoolean("bigText", false)) }
-            val personName = Firebase.auth.currentUser?.displayName ?: ""
+            var personName by remember { mutableStateOf(Firebase.auth.currentUser?.displayName ?: "") }
 
             val notificationPermission = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
@@ -127,6 +128,8 @@ class MainActivity : ComponentActivity() {
                             LoginView(navController = navController)
                         }
                         composable(Screen.Home.route) {
+                            // o nome pode ter mudado (conta acabada de criar ou outra sessão)
+                            personName = Firebase.auth.currentUser?.displayName ?: ""
                             showBars = true
                             isBaseScreen = true
                             title = "${greeting()}${if (personName.isNotEmpty()) ", $personName" else ""}."
