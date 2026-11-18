@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Regras do Cloud Firestore da ULS Care.
+// Copiar para a consola Firebase (Firestore Database > Regras).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Partilha ativa entre o utente {uid} e o cuidador autenticado
+    function careLink(uid) {
+      return get(/databases/$(database)/documents/careLinks/$(uid + '_' + request.auth.token.email.lower()));
+    }
+
+    function hasCare(uid, permission) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/careLinks/$(uid + '_' + request.auth.token.email.lower()))
+        && careLink(uid).data.status == 'ATIVA'
+        && permission in careLink(uid).data.permissions;
+    }
+
+    // Dados pessoais: só o próprio utente, ou o cuidador com a permissão certa
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /medications/{id} {
+        allow read, write: if isOwner(uid);
+        allow read: if hasCare(uid, 'VER_MEDICACAO');
+      }
+      match /intakes/{id} {
+        allow read, write: if isOwner(uid);
+        allow read: if hasCare(uid, 'VER_MEDICACAO');
+        allow create: if hasCare(uid, 'REGISTAR_TOMAS')
+          && request.resource.data.registeredBy == request.auth.uid;
+      }
+      match /questions/{id} {
+        allow read, write: if isOwner(uid);
+        allow read: if hasCare(uid, 'VER_PERGUNTAS');
+      }
+    }
+
+    // Convites: o utente cria e termina; o cuidador só aceita ou recusa
+    match /careLinks/{linkId} {
+      allow read: if signedIn() && (
+        resource.data.patientId == request.auth.uid ||
+        resource.data.caregiverEmail == request.auth.token.email.lower());
+      allow create: if signedIn()
+        && request.resource.data.patientId == request.auth.uid
+        && linkId == request.auth.uid + '_' + request.resource.data.caregiverEmail;
+      allow update: if signedIn() && (
+        resource.data.patientId == request.auth.uid ||
+        (resource.data.caregiverEmail == request.auth.token.email.lower()
+          && request.resource.data.status in ['ATIVA', 'RECUSADA']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'caregiverId'])));
+    }
+
+    // Conteúdos educativos: a app só lê; publicação feita pelo backoffice da ULSBE
+    match /lessons/{id} {
+      allow read: if resource.data.status == 'PUBLICADA';
+      allow write: if false;
+    }
+  }
+}
