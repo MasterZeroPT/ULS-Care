@@ -65,6 +65,9 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     // IA: Gemini através do Firebase AI Logic
     implementation("com.google.firebase:firebase-ai")
+    // App Check: o Gemini só responde a pedidos da nossa app
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    implementation("com.google.firebase:firebase-appcheck-debug")
 
     // OCR no telemóvel (a fotografia da caixa não sai do dispositivo)
     implementation("com.google.mlkit:text-recognition:16.0.1")

@@ -1,5 +1,6 @@
 package ipca.healthcode.ulscare.ui.medication
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.Firebase
@@ -13,13 +14,16 @@ import ipca.healthcode.ulscare.models.Intake
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.MedicationStatus
+import ipca.healthcode.ulscare.TAG
 import ipca.healthcode.ulscare.registerIntake
 import ipca.healthcode.ulscare.startOfToday
 import ipca.healthcode.ulscare.userCollection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.google.firebase.ai.type.ServerException
 
 data class MedicationDetailViewState(
     val medication : Medication? = null,
@@ -129,20 +133,33 @@ class MedicationDetailViewModel : ViewModel() {
         """.trimIndent()
 
         viewModelScope.launch {
-            try {
-                val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                    .generativeModel("gemini-2.5-flash")
-                val response = model.generateContent(prompt)
-                _uiState.value = _uiState.value.copy(
-                    explanation = response.text,
-                    isExplaining = false
-                )
-            } catch (e : Exception) {
-                _uiState.value = _uiState.value.copy(
-                    explanation = "Não foi possível obter a explicação. Precisa de Internet.",
-                    isExplaining = false
-                )
+            val model = Firebase.ai(backend = GenerativeBackend.googleAI())
+                .generativeModel("gemini-3.8-flash")
+            // o serviço às vezes está ocupado: tenta 3 vezes, esperando 2 s e 4 s
+            for (attempt in 1..3) {
+                try {
+                    val response = model.generateContent(prompt)
+                    _uiState.value = _uiState.value.copy(
+                        explanation = response.text,
+                        isExplaining = false
+                    )
+                    return@launch
+                } catch (e : ServerException) {
+                    Log.w(TAG, "Gemini ocupado (tentativa $attempt)", e)
+                    delay(2000L * attempt)
+                } catch (e : Exception) {
+                    Log.w(TAG, "Erro no Gemini", e)
+                    _uiState.value = _uiState.value.copy(
+                        explanation = "Não foi possível obter a explicação. Precisa de Internet.",
+                        isExplaining = false
+                    )
+                    return@launch
+                }
             }
+            _uiState.value = _uiState.value.copy(
+                explanation = "O serviço está ocupado. Tente outra vez daqui a pouco.",
+                isExplaining = false
+            )
         }
     }
 }
