@@ -3,9 +3,9 @@ package ipca.healthcode.ulscare.models
 import java.util.Date
 
 enum class IntakeStatus(val label : String) {
-    TOMADA("Já tomei"),
-    NAO_TOMADA("Não tomei"),
-    DUVIDA("Tenho uma dúvida")
+    TOMADA("Tomada"),
+    NAO_TOMADA("Não tomada"),
+    DUVIDA("Com dúvida")
 }
 
 data class Intake (
