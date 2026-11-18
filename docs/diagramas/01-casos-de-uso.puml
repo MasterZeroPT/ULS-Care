@@ -1,0 +1,46 @@
+@startuml
+!include estilo.iuml
+title Casos de uso principais da ULS Care (entrega PA)
+left to right direction
+
+actor "Utente" as U
+actor "Cuidador\nautorizado" as C
+actor "Gemini\n(Firebase AI Logic)" as IA
+
+rectangle "ULS Care · app Android" {
+  package "UC1 · Gerir a medicação" {
+    usecase "Adicionar caixa\n(medicamento, suplemento, chá)" as UC1
+    usecase "Fotografar embalagem\ne ler texto (OCR)" as UC1a
+    usecase "Avisar princípio ativo\nrepetido" as UC1b
+    usecase "Guardar dúvida\npara a consulta" as UC1c
+    usecase "Explicar para que serve" as UC1d
+  }
+  package "UC2 · Responder ao lembrete" {
+    usecase "Responder ao lembrete\ne registar a toma" as UC2
+    usecase "Adiar 20 minutos" as UC2a
+    usecase "Agendar lembretes\ndas horas da caixa" as UC2b
+  }
+  package "UC3 · Acompanhamento autorizado" {
+    usecase "Convidar cuidador\ne escolher permissões" as UC3a
+    usecase "Aceitar ou recusar convite" as UC3b
+    usecase "Consultar caixas e\nregistar toma da pessoa" as UC3
+    usecase "Verificar permissão" as UC3c
+    usecase "Terminar partilha" as UC3d
+  }
+}
+
+U --> UC1
+U --> UC2
+U --> UC3a
+C --> UC3b
+C --> UC3
+UC1 ..> UC1b : <<include>>
+UC1a ..> UC1 : <<extend>>
+UC1c ..> UC1b : <<extend>>\n[aviso mostrado]
+UC1d ..> UC1 : <<extend>>
+UC1d --> IA
+UC2 ..> UC2b : <<include>>
+UC2a ..> UC2 : <<extend>>
+UC3 ..> UC3c : <<include>>
+UC3d ..> UC3a : <<extend>>
+@enduml

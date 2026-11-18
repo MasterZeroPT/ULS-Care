@@ -1,0 +1,30 @@
+@startuml
+!include estilo.iuml
+title Estados de uma caixa (Medication)
+
+[*] --> EmEdicao : «Adicionar caixa»
+state "Em edição" as EmEdicao
+state "A ler fotografia" as Ocr
+state "Aviso de duplicação" as Aviso
+state "Ativo" as Ativo : status = ATIVO\nlembretes agendados
+state "Terminado" as Terminado : status = TERMINADO\nfica no histórico
+
+EmEdicao --> Ocr : fotografar embalagem
+Ocr --> EmEdicao : texto lido [confirmar campos]\nou falha [escrever à mão]
+EmEdicao --> EmEdicao : guardar [campos inválidos]\n/ mostra erro
+EmEdicao --> Aviso : guardar [mesmo princípio ativo]
+EmEdicao --> Ativo : guardar [sem duplicação]
+Aviso --> Ativo : «Guardar a caixa na mesma»
+Aviso --> [*] : «Guardar dúvida para a consulta»\n/ cria Question
+Aviso --> EmEdicao : fechar aviso
+EmEdicao --> [*] : voltar atrás
+
+Ativo --> Terminado : «Deixei de tomar»
+Terminado --> [*]
+
+note right of Ativo
+  SUSPENSO está previsto no modelo
+  (indicação do profissional) mas
+  ainda não tem ecrã na v1.
+end note
+@enduml

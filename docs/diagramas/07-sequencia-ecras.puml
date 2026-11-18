@@ -1,0 +1,313 @@
+@startuml seq-01-entrar
+!include estilo.iuml
+title Ecrã «Entrar / Criar conta» (LoginView)
+autonumber
+actor Utilizador as U
+participant LoginView as V
+participant LoginViewModel as VM
+participant "Firebase Auth" as A
+database "Firestore\nusers" as DB
+U -> V : escreve nome, email e palavra-passe
+V -> VM : updateEmail() / updatePassword()
+U -> V : toca «Entrar» ou «Criar conta»
+V -> VM : submit(onSuccess)
+VM -> VM : isValid()
+alt campos inválidos
+  VM --> V : uiState.error
+else criar conta
+  VM -> A : createUserWithEmailAndPassword()
+  A --> VM : utilizador criado
+  VM -> A : updateProfile(displayName)
+  VM -> DB : users/{uid}.set(User)
+  VM --> V : onSuccess()
+else entrar
+  VM -> A : signInWithEmailAndPassword()
+  alt sucesso
+    A --> VM : sessão iniciada
+    VM --> V : onSuccess()
+  else falha
+    VM --> V : «Email ou palavra-passe errados.»
+  end
+end
+V -> V : navigate(Screen.Home)
+@enduml
+
+@startuml seq-02-inicio
+!include estilo.iuml
+title Ecrã «Início» (HomeView) · próxima toma
+autonumber
+actor Utente as U
+participant HomeView as V
+participant HomeViewModel as VM
+participant FirestoreHelpers as H
+database "Firestore\nusers/{uid}" as DB
+V -> VM : fetchToday()
+VM -> DB : medications.whereEqualTo(status, ATIVO).addSnapshotListener
+VM -> DB : intakes.where(registeredAt >= hoje).addSnapshotListener
+DB --> VM : caixas e tomas de hoje (tempo real)
+VM -> H : nextDose(caixas, tomas)
+H --> VM : NextDose (caixa + hora) ou null
+VM --> V : uiState.nextDose
+V --> U : cartão «Lembrete · 13:00 · Já tomou?»
+U -> V : «Sim, já tomei» / «Ainda não» / «Tenho uma dúvida»
+V -> VM : answer(status)
+VM -> H : registerIntake(...)
+H -> DB : intakes.add(Intake)
+opt status = DUVIDA
+  H -> DB : questions.add(Question)
+end
+DB --> VM : snapshot atualizado
+VM --> V : próxima toma (ou aviso «não tome a dobrar» se NAO_TOMADA)
+@enduml
+
+@startuml seq-03-caixas
+!include estilo.iuml
+title Ecrã «As minhas caixas» (MedicationsView)
+autonumber
+actor Utente as U
+participant MedicationsView as V
+participant MedicationsViewModel as VM
+participant ReminderScheduler as R
+database "Firestore\nusers/{uid}/medications" as DB
+V -> VM : fetchMedications(patientId = null)
+VM -> DB : whereEqualTo(status, ATIVO).addSnapshotListener
+DB --> VM : lista de caixas
+VM --> V : uiState.medications
+V -> R : scheduleAll(context, caixas)
+R -> R : AlarmManager.setInexactRepeating() por hora
+V --> U : lista (nome, dose, momentos)
+alt toca numa caixa
+  U -> V : clique
+  V -> V : navigate(MedicationDetail/{uid}/{id})
+else «Lista para a consulta»
+  U -> V : clique
+  V -> VM : consultationList()
+  VM --> V : texto da lista
+  V -> V : Intent.ACTION_SEND (partilhar)
+else «Adicionar caixa»
+  V -> V : navigate(AddMedication)
+end
+@enduml
+
+@startuml seq-04-adicionar-caixa
+!include estilo.iuml
+title Ecrã «Adicionar uma caixa» (AddMedicationView) · OCR e aviso de duplicação
+autonumber
+actor Utente as U
+participant AddMedicationView as V
+participant AddMedicationViewModel as VM
+participant "ML Kit\n(no telemóvel)" as OCR
+database "Firestore" as DB
+opt fotografar embalagem
+  U -> V : «Fotografar a embalagem»
+  V -> V : TakePicturePreview()
+  V -> VM : readPhoto(bitmap)
+  VM -> OCR : process(InputImage)
+  alt texto lido
+    OCR --> VM : texto
+    VM --> V : nome e dose sugeridos + «confirme os dados»
+  else falha
+    OCR --> VM : erro
+    VM --> V : «escreva os dados à mão»
+  end
+end
+U -> V : confirma/corrige campos, momentos e horas
+U -> V : «Guardar caixa»
+V -> VM : save(onSaved)
+VM -> VM : validar nome e horas
+VM -> DB : medications.whereEqualTo(status, ATIVO).get()
+DB --> VM : caixas ativas
+alt mesmo princípio ativo
+  VM --> V : uiState.duplicateOf
+  V --> U : aviso «mesmo princípio ativo»
+  alt «Guardar dúvida para a consulta»
+    V -> VM : saveDoubt()
+    VM -> DB : questions.add(Question)
+  else «Guardar a caixa na mesma»
+    V -> VM : saveAnyway()
+    VM -> DB : medications.add(Medication)
+  end
+else sem duplicação
+  VM -> DB : medications.add(Medication)
+end
+VM --> V : onSaved() -> popBackStack()
+@enduml
+
+@startuml seq-05-detalhe
+!include estilo.iuml
+title Ecrã «O meu medicamento» (MedicationDetailView)
+autonumber
+actor "Utente ou cuidador" as U
+participant MedicationDetailView as V
+participant MedicationDetailViewModel as VM
+participant Speaker as S
+database Firestore as DB
+participant "Gemini\n(Firebase AI Logic)" as IA
+V -> VM : fetchMedication(patientId, id)
+VM -> DB : medications/{id}.addSnapshotListener
+VM -> DB : intakes de hoje desta caixa
+opt quem vê é o cuidador
+  VM -> DB : careLinks/{patientId_email}.get()
+  DB --> VM : permissões
+  VM -> VM : canRegister = can(REGISTAR_TOMAS)
+end
+VM --> V : caixa, tomas de hoje, canRegister
+U -> V : «Ouvir este registo»
+V -> S : speak(texto)
+U -> V : «Já tomei» numa hora
+V -> VM : register(hora, TOMADA)
+VM -> DB : intakes.add(Intake com registeredBy)
+U -> V : «Para que serve?»
+V -> VM : explain()
+VM -> IA : generateContent(nome + princípio ativo)
+note right : não se envia o nome\nda pessoa nem outros dados
+IA --> VM : 3 frases simples
+VM --> V : explicação + aviso «não substitui o médico»
+@enduml
+
+@startuml seq-06-lembrete
+!include estilo.iuml
+title Notificação de lembrete (ReminderReceiver) · fora da app
+autonumber
+participant AlarmManager as AM
+participant ReminderReceiver as R
+actor Utente as U
+participant FirestoreHelpers as H
+database Firestore as DB
+AM -> R : onReceive(ACTION_REMIND)
+R -> R : verificar permissão de notificações
+R --> U : notificação «Está na hora · 13:00» (som e luz)
+alt «Já tomei»
+  U -> R : ACTION_TAKEN
+  R -> H : registerIntake(TOMADA)
+  H -> DB : intakes.add(Intake)
+  note right : sem rede o Firestore guarda\nlocalmente e sincroniza depois
+else «Adiar 20 min»
+  U -> R : ACTION_SNOOZE
+  R -> AM : set(agora + 20 min)
+else toca na notificação
+  U -> R : abrir app
+  R -> R : MainActivity -> ecrã Início
+end
+@enduml
+
+@startuml seq-07-preparar-consulta
+!include estilo.iuml
+title Ecrã «Preparar a consulta» (QuestionsView)
+autonumber
+actor Utente as U
+participant QuestionsView as V
+participant QuestionsViewModel as VM
+participant "Reconhecimento\nde voz Android" as SR
+database "Firestore\nusers/{uid}/questions" as DB
+V -> VM : fetchQuestions()
+VM -> DB : orderBy(createdAt).addSnapshotListener
+DB --> VM : perguntas
+VM --> V : uiState.questions
+alt escolhe pergunta sugerida
+  U -> V : toca na sugestão
+  V -> VM : save(texto)
+else escreve
+  U -> V : escreve e «Guardar»
+  V -> VM : save()
+else grava por voz
+  U -> V : «Gravar»
+  V -> SR : RecognizerIntent (pt-PT)
+  SR --> V : texto reconhecido
+  V -> VM : save(texto, byVoice = true)
+end
+VM -> DB : questions.add(Question)
+U -> V : «Levar à consulta»
+V -> VM : summary()
+V -> V : Intent.ACTION_SEND
+@enduml
+
+@startuml seq-08-aprender
+!include estilo.iuml
+title Ecrãs «Aprender a cuidar» e «Uma dica em 1 minuto» (LearnView, LessonView)
+autonumber
+actor Utente as U
+participant LearnView as V
+participant LearnViewModel as VM
+database "Firestore\nlessons" as DB
+participant LessonView as L
+participant Speaker as S
+V -> VM : fetchLessons()
+VM -> DB : whereEqualTo(status, PUBLICADA)
+alt há conteúdos publicados
+  DB --> VM : lições da ULSBE
+else vazio ou sem rede
+  VM -> VM : Lesson.defaults()
+end
+VM --> V : lista de temas
+U -> V : escolhe tema (ex.: Evitar quedas)
+V -> L : navigate(Lesson/{id})
+U -> L : «Ouvir a dica»
+L -> S : speak(título + texto + lista)
+U -> L : marca itens da lista «casa segura»
+@enduml
+
+@startuml seq-09-ajuda
+!include estilo.iuml
+title Ecrã «Preciso de ajuda» (HelpView)
+autonumber
+actor Utente as U
+participant HelpView as V
+participant "Marcador do\ntelefone" as T
+U -> V : toca «112» ou «SNS 24»
+V -> T : Intent.ACTION_DIAL(tel:número)
+T --> U : número preenchido
+U -> T : confirma a chamada
+note over V, T : a app não faz triagem\nnem confirma que a chamada foi atendida
+@enduml
+
+@startuml seq-10-cuidador
+!include estilo.iuml
+title Ecrã «Apoiar quem cuida» (CaregiverView) · convite, aceitação e fim da partilha
+autonumber
+actor Utente as U
+actor Cuidador as C
+participant CaregiverView as V
+participant CaregiverViewModel as VM
+database "Firestore\ncareLinks" as DB
+U -> V : email do cuidador + permissões
+V -> VM : invite()
+VM -> DB : careLinks/{uid_email}.set(PENDENTE)
+C -> V : abre «Apoiar quem cuida»
+V -> VM : fetchLinks()
+VM -> DB : whereEqualTo(caregiverEmail, email)
+DB --> VM : convite pendente
+C -> V : «Aceitar»
+V -> VM : answerInvite(link, true)
+VM -> DB : update(status = ATIVA, caregiverId)
+C -> V : toca no nome da pessoa
+V -> V : navigate(PatientMedications/{patientId})
+note right : as regras do Firestore\nverificam ATIVA + permissão
+U -> V : «Terminar»
+V -> VM : askRevoke(link)
+V --> U : confirmação
+U -> V : «Terminar partilha»
+V -> VM : confirmRevoke()
+VM -> DB : update(status = REVOGADA)
+@enduml
+
+@startuml seq-11-definicoes
+!include estilo.iuml
+title Ecrã «Usar à minha maneira» (SettingsView) e botões A+ / Ouvir
+autonumber
+actor Utente as U
+participant MyTopBar as T
+participant MainActivity as M
+participant SettingsView as V
+participant Speaker as S
+participant "Firebase Auth" as A
+U -> T : «A+» ou interruptor «Usar letra maior»
+T -> M : toggleBigText()
+M -> M : SharedPreferences.putBoolean(bigText)
+M -> M : ULSCareTheme(bigText) -> letra x1,3
+U -> T : «Ouvir este ecrã»
+T -> S : speak(título + texto do ecrã)
+U -> V : «Terminar sessão»
+V -> A : signOut()
+V -> V : navigate(Login)
+@enduml

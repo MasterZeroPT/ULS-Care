@@ -1,0 +1,50 @@
+@startuml
+!include estilo.iuml
+title Arquitetura funcional da ULS Care
+left to right direction
+
+actor "Utente" as U
+actor "Cuidador" as C
+actor "Editor / aprovador\nULSBE" as E
+
+package "Telemóvel Android (Kotlin + Jetpack Compose)" {
+  [Ecrãs Compose\n(Views)] as Views
+  [ViewModels\n(StateFlow)] as VMs
+  [Lembretes\nAlarmManager + notificações] as Alarm
+  [OCR da embalagem\nML Kit no dispositivo] as OCR
+  [Leitura em voz alta\nTextToSpeech] as TTS
+  [Voz para texto\nRecognizerIntent] as STT
+  [Cache offline\ndo Firestore] as Cache
+}
+
+package "Firebase (Google Cloud, região UE)" {
+  [Firebase Auth\nemail + palavra-passe] as Auth
+  database "Cloud Firestore\nusers · careLinks · lessons" as FS
+  [Regras de segurança\nfirestore.rules] as Rules
+  [Firebase AI Logic\nGemini 2.5 Flash] as AI
+}
+
+package "Backoffice ULSBE (fase seguinte)" {
+  [Edição, aprovação e\npublicação de conteúdos] as BO
+  [Indicadores anónimos] as KPI
+}
+
+[Telefone\n112 · SNS 24 · Gabinete] as Phone
+
+U --> Views
+C --> Views
+Views --> VMs
+VMs --> Alarm
+VMs --> OCR
+Views --> TTS
+Views --> STT
+VMs --> Auth
+VMs --> Cache
+Cache --> FS : sincroniza quando há rede
+FS --> Rules
+VMs --> AI : nome e princípio ativo\n(sem dados pessoais)
+Views --> Phone : ACTION_DIAL
+E --> BO
+BO --> FS : lessons (PUBLICADA)
+FS --> KPI : agregados
+@enduml

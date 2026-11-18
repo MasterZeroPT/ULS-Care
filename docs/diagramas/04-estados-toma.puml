@@ -1,0 +1,30 @@
+@startuml
+!include estilo.iuml
+title Estados de uma toma (lembrete + registo)
+
+[*] --> Agendada : caixa guardada com hora\n/ ReminderScheduler.schedule()
+Agendada --> Notificada : chega a hora\n/ notificação com som e luz
+Notificada --> Adiada : «Adiar 20 min»
+Adiada --> Notificada : passaram 20 min
+Notificada --> PorRegistar : notificação ignorada
+Agendada --> PorRegistar : app aberta antes da hora
+
+PorRegistar --> Tomada : «Sim, já tomei»
+Notificada --> Tomada : «Já tomei»
+PorRegistar --> NaoTomada : «Ainda não»
+PorRegistar --> Duvida : «Tenho uma dúvida»\n/ cria Question
+
+state "Por registar" as PorRegistar
+state "Tomada" as Tomada : status = TOMADA\nregisteredBy = utente ou cuidador
+state "Não tomada" as NaoTomada : mostra aviso:\nnão tomar a dobrar
+state "Dúvida" as Duvida : pergunta guardada\npara a consulta
+
+Tomada --> [*]
+NaoTomada --> [*]
+Duvida --> [*]
+
+note bottom of Agendada
+  No dia seguinte o mesmo alarme gera
+  uma nova toma (alarme diário).
+end note
+@enduml

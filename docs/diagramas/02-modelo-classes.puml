@@ -1,0 +1,117 @@
+@startuml
+!include estilo.iuml
+title Modelo de classes (domínio) · coleções do Cloud Firestore
+
+class User {
+  id : String
+  name : String
+  email : String
+}
+
+class Medication {
+  id : String
+  name : String
+  activeIngredient : String
+  dose : String
+  instructions : String
+  moments : List<DayMoment>
+  times : List<String>
+  photoText : String
+  status : MedicationStatus
+  createdBy : String
+  createdAt : Date
+  --
+  momentsLabel() : String
+  sameActiveIngredient(other) : Boolean
+}
+
+class Intake {
+  id : String
+  medicationId : String
+  medicationName : String
+  time : String
+  status : IntakeStatus
+  registeredBy : String
+  registeredAt : Date
+}
+
+class Question {
+  id : String
+  text : String
+  byVoice : Boolean
+  answered : Boolean
+  createdAt : Date
+}
+
+class CareLink {
+  id : String  «patientId_email»
+  patientId : String
+  patientName : String
+  caregiverEmail : String
+  caregiverId : String
+  permissions : List<CarePermission>
+  status : CareLinkStatus
+  createdAt : Date
+  --
+  can(permission) : Boolean
+  {static} documentId(patientId, email) : String
+}
+
+class Lesson {
+  id : String
+  title : String
+  summary : String
+  body : String
+  checklist : List<String>
+  status : String
+  version : Long
+  --
+  {static} defaults() : List<Lesson>
+}
+
+enum DayMoment {
+  MANHA
+  ALMOCO
+  JANTAR
+  DEITAR
+}
+enum MedicationStatus {
+  ATIVO
+  SUSPENSO
+  TERMINADO
+}
+enum IntakeStatus {
+  TOMADA
+  NAO_TOMADA
+  DUVIDA
+}
+enum CareLinkStatus {
+  PENDENTE
+  ATIVA
+  RECUSADA
+  REVOGADA
+}
+enum CarePermission {
+  VER_MEDICACAO
+  REGISTAR_TOMAS
+  VER_PERGUNTAS
+}
+
+User "1" *-- "0..*" Medication : users/{uid}/medications
+User "1" *-- "0..*" Intake : users/{uid}/intakes
+User "1" *-- "0..*" Question : users/{uid}/questions
+Medication "1" <-- "0..*" Intake : medicationId
+User "1" -- "0..*" CareLink : é utente em >
+User "0..1" -- "0..*" CareLink : é cuidador em >
+Medication ..> DayMoment
+Medication ..> MedicationStatus
+Intake ..> IntakeStatus
+CareLink ..> CareLinkStatus
+CareLink ..> CarePermission
+
+note right of Lesson
+  Coleção global «lessons».
+  Escrita só pelo backoffice da ULSBE;
+  a app lê as versões PUBLICADA.
+end note
+@enduml

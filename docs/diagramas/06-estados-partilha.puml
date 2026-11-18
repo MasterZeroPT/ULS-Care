@@ -1,0 +1,17 @@
+@startuml
+!include estilo.iuml
+title Estados da autorização de acompanhamento (CareLink)
+
+[*] --> Pendente : utente envia convite\ncom permissões
+state "Pendente" as Pendente : status = PENDENTE
+state "Ativa" as Ativa : status = ATIVA\nregras do Firestore\npermitem o acesso
+state "Recusada" as Recusada : status = RECUSADA
+state "Terminada" as Revogada : status = REVOGADA\nnovos acessos bloqueados
+
+Pendente --> Ativa : cuidador aceita
+Pendente --> Recusada : cuidador recusa
+Pendente --> Revogada : utente cancela\n[confirmação]
+Ativa --> Revogada : utente termina partilha\n[confirmação]
+Recusada --> Pendente : utente volta a convidar
+Revogada --> Pendente : utente volta a convidar
+@enduml
