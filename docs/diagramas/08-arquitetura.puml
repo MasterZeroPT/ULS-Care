@@ -21,7 +21,8 @@ package "Firebase (Google Cloud, região UE)" {
   [Firebase Auth\nemail + palavra-passe] as Auth
   database "Cloud Firestore\nusers · careLinks · lessons" as FS
   [Regras de segurança\nfirestore.rules] as Rules
-  [Firebase AI Logic\nGemini 2.5 Flash] as AI
+  [Firebase AI Logic\nGemini 3.8 Flash] as AI
+  [App Check\nPlay Integrity / debug] as AppCheck
 }
 
 package "Backoffice ULSBE (fase seguinte)" {
@@ -44,6 +45,7 @@ Cache --> FS : sincroniza quando há rede
 FS --> Rules
 VMs --> AI : nome e princípio ativo\n(sem dados pessoais)
 Views --> Phone : ACTION_DIAL
+AppCheck --> AI : só pedidos da app
 E --> BO
 BO --> FS : lessons (PUBLICADA)
 FS --> KPI : agregados
