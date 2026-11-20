@@ -45,6 +45,13 @@ service cloud.firestore {
       }
     }
 
+    // Folhetos validados (base de conhecimento da IA): só leitura na app.
+    // São carregados pela equipa/ULSBE, nunca pela app.
+    match /leaflets/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Convites: o utente cria e termina; o cuidador só aceita ou recusa
     match /careLinks/{linkId} {
       allow read: if signedIn() && (

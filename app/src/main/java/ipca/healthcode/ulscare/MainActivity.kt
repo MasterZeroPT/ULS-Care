@@ -1,5 +1,7 @@
 package ipca.healthcode.ulscare
 
+import ipca.healthcode.ulscare.ui.prescription.PrescriptionView
+import ipca.healthcode.ulscare.ui.scan.ScanView
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -170,6 +172,26 @@ class MainActivity : ComponentActivity() {
                             screenText = "A fotografia ajuda a reconhecer a caixa. Os campos devem ser confirmados por si."
                             AddMedicationView(navController = navController)
                         }
+                        composable(Screen.Scan.route) {
+                            showBars = true
+                            isBaseScreen = false
+                            title = "Confirmar a caixa"
+                            subtitle = "Aponte ao código quadrado da embalagem."
+                            ScanView(
+                                navController = navController,
+                                onScreenText = { screenText = it }
+                            )
+                        }
+                        composable(Screen.Prescription.route) {
+                            showBars = true
+                            isBaseScreen = false
+                            title = "Fotografar receita"
+                            subtitle = "A fotografia nunca sai do telemóvel."
+                            PrescriptionView(
+                                navController = navController,
+                                onScreenText = { screenText = it }
+                            )
+                        }
                         composable(Screen.MedicationDetail.route) { backStackEntry ->
                             val patientId = backStackEntry.arguments?.getString("patientId")!!
                             val medicationId = backStackEntry.arguments?.getString("medicationId")!!
@@ -279,4 +301,6 @@ sealed class Screen(val route: String) {
     object Help : Screen("help")
     object Caregiver : Screen("caregiver")
     object Settings : Screen("settings")
+    object Scan : Screen("scan")
+    object Prescription : Screen("prescription")
 }

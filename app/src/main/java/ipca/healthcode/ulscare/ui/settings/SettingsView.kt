@@ -1,5 +1,13 @@
 package ipca.healthcode.ulscare.ui.settings
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import ipca.healthcode.ulscare.models.UserProfile
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,10 +39,19 @@ fun SettingsView(
     bigText : Boolean = false,
     onBigText : () -> Unit = {}
 ){
+    val viewModel : SettingsViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.fetchProfile()
+    }
+
     SettingsViewContent(
         modifier = modifier,
         bigText = bigText,
         onBigText = onBigText,
+        profile = uiState.profile,
+        onProfile = viewModel::setProfile,
         onTryAudio = { Speaker.speak("Olá. Este é o som da leitura em voz alta.") },
         onLogout = {
             Firebase.auth.signOut()
@@ -50,12 +67,15 @@ fun SettingsViewContent(
     modifier: Modifier = Modifier,
     bigText : Boolean = false,
     onBigText : () -> Unit = {},
+    profile : UserProfile = UserProfile.SENIOR,
+    onProfile : (UserProfile) -> Unit = {},
     onTryAudio : () -> Unit = {},
     onLogout : () -> Unit = {}
 ){
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -64,6 +84,20 @@ fun SettingsViewContent(
             Text("Usar letra maior", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(checked = bigText, onCheckedChange = { onBigText() })
         }
+        Text("Perfil", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UserProfile.entries.forEach { p ->
+                FilterChip(
+                    selected = profile == p,
+                    onClick = { onProfile(p) },
+                    label = { Text(p.label) }
+                )
+            }
+        }
+        Text(
+            "Muda a forma das explicações dos medicamentos. No perfil Criança não há texto gerado por IA.",
+            style = MaterialTheme.typography.bodyMedium
+        )
         Text("Ouvir", style = MaterialTheme.typography.titleLarge)
         Text(
             "Toque em «Ouvir este ecrã» para escutar cada ecrã. Pode tocar novamente para parar.",

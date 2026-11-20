@@ -4,11 +4,15 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.firestore
+import ipca.healthcode.ulscare.ai.AiClient
+import ipca.healthcode.ulscare.ai.MedicationAi
+import ipca.healthcode.ulscare.ai.Topic
 import ipca.healthcode.ulscare.models.CareLink
+import ipca.healthcode.ulscare.models.Leaflet
+import ipca.healthcode.ulscare.models.User
+import ipca.healthcode.ulscare.models.UserProfile
 import ipca.healthcode.ulscare.models.CarePermission
 import ipca.healthcode.ulscare.models.Intake
 import ipca.healthcode.ulscare.models.IntakeStatus
@@ -21,16 +25,15 @@ import ipca.healthcode.ulscare.userCollection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.google.firebase.ai.type.ServerException
 
 data class MedicationDetailViewState(
     val medication : Medication? = null,
     val todayIntakes : List<Intake> = emptyList(),
     val isOwner : Boolean = true,
     val canRegister : Boolean = true,
-    val explanation : String? = null,
+    val topics : List<Topic> = emptyList(),
+    val explanationNote : String? = null,
     val isExplaining : Boolean = false,
     val isLoading : Boolean = false,
     val error : String? = null
@@ -117,49 +120,77 @@ class MedicationDetailViewModel : ViewModel() {
             .update("status", MedicationStatus.TERMINADO.name)
     }
 
-    // Explicação em linguagem simples com o Gemini (Firebase AI Logic).
-    // Só se envia o nome e o princípio ativo: nunca o nome da pessoa nem outros dados.
+    // "Explicar a minha medicação" sem chat (RAG):
+    // 1) vai buscar o texto validado do folheto à coleção "leaflets" (Infarmed / Infomed);
+    // 2) o servidor de IA (MedGemma) só o reescreve em linguagem simples para o perfil ativo;
+    // 3) sem servidor ou sem rede, mostra o texto validado tal como está.
+    // Ao servidor só vai o folheto (público): nunca o nome nem outros dados da pessoa.
     fun explain() {
         val medication = _uiState.value.medication ?: return
-        _uiState.value = _uiState.value.copy(isExplaining = true, explanation = null)
+        val currentUser = Firebase.auth.currentUser ?: return
+        _uiState.value = _uiState.value.copy(isExplaining = true, topics = emptyList(), explanationNote = null)
 
-        val prompt = """
-            Explica em português de Portugal, em 3 frases curtas e simples, para uma pessoa idosa,
-            para que serve habitualmente este medicamento: ${medication.name}
-            (princípio ativo: ${medication.activeIngredient ?: "desconhecido"}).
-            Não dês doses, não sugiras parar ou mudar o tratamento e termina com:
-            "Confirme sempre com o seu médico ou farmacêutico."
-            Se não conheceres o medicamento, diz apenas que não tens essa informação.
-        """.trimIndent()
+        val key = (medication.activeIngredient ?: medication.name ?: "")
+            .trim().lowercase().split(" ").first()
 
-        viewModelScope.launch {
-            val model = Firebase.ai(backend = GenerativeBackend.googleAI())
-                .generativeModel("gemini-3.8-flash")
-            // o serviço às vezes está ocupado: tenta 3 vezes, esperando 2 s e 4 s
-            for (attempt in 1..3) {
-                try {
-                    val response = model.generateContent(prompt)
+        Firebase.firestore.collection("leaflets")
+            .whereEqualTo("key", key)
+            .limit(1)
+            .get()
+            .addOnSuccessListener { result ->
+                val doc = result.documents.firstOrNull()
+                val leaflet = doc?.toObject(Leaflet::class.java)
+                if (leaflet == null) {
                     _uiState.value = _uiState.value.copy(
-                        explanation = response.text,
-                        isExplaining = false
+                        isExplaining = false,
+                        explanationNote = "Ainda não temos o folheto validado deste medicamento. Pergunte ao seu farmacêutico."
                     )
-                    return@launch
-                } catch (e : ServerException) {
-                    Log.w(TAG, "Gemini ocupado (tentativa $attempt)", e)
-                    delay(2000L * attempt)
-                } catch (e : Exception) {
-                    Log.w(TAG, "Erro no Gemini", e)
-                    _uiState.value = _uiState.value.copy(
-                        explanation = "Não foi possível obter a explicação. Precisa de Internet.",
-                        isExplaining = false
-                    )
-                    return@launch
+                    return@addOnSuccessListener
                 }
+                Firebase.firestore.collection("users").document(currentUser.uid).get()
+                    .addOnCompleteListener { task ->
+                        val profile = task.result?.toObject(User::class.java)?.profile
+                            ?.let { p -> UserProfile.entries.find { it.name == p } }
+                            ?: UserProfile.SENIOR
+                        rewrite(leaflet, profile, forCaregiver = !_uiState.value.isOwner)
+                    }
             }
+            .addOnFailureListener { e ->
+                _uiState.value = _uiState.value.copy(isExplaining = false, explanationNote = e.localizedMessage)
+            }
+    }
+
+    private fun rewrite(leaflet : Leaflet, profile : UserProfile, forCaregiver : Boolean) {
+        val source = "Fonte: ${leaflet.source ?: "Folheto Informativo (Infomed)"}."
+        // Para crianças os conteúdos são fixos e validados: nunca há geração por IA.
+        if (!AiClient.isConfigured || (profile == UserProfile.CRIANCA && !forCaregiver)) {
             _uiState.value = _uiState.value.copy(
-                explanation = "O serviço está ocupado. Tente outra vez daqui a pouco.",
-                isExplaining = false
+                isExplaining = false,
+                topics = MedicationAi.leafletTopics(leaflet),
+                explanationNote = "Texto validado do folheto. $source"
             )
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val json = AiClient.chat(
+                    system = MedicationAi.explainSystemPrompt(profile, forCaregiver),
+                    user = leaflet.fullText(),
+                    json = true
+                )
+                _uiState.value = _uiState.value.copy(
+                    isExplaining = false,
+                    topics = MedicationAi.parseTopics(json),
+                    explanationNote = "Folheto oficial reescrito em linguagem simples. $source Não substitui o médico ou o farmacêutico."
+                )
+            } catch (e : Exception) {
+                Log.w(TAG, "Servidor de IA indisponível", e)
+                _uiState.value = _uiState.value.copy(
+                    isExplaining = false,
+                    topics = MedicationAi.leafletTopics(leaflet),
+                    explanationNote = "Sem ligação ao servidor de IA: mostramos o texto validado do folheto. $source"
+                )
+            }
         }
     }
 }

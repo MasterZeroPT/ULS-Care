@@ -1,5 +1,6 @@
 package ipca.healthcode.ulscare.ui.medication
 
+import androidx.compose.material3.FilledTonalButton
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,8 @@ fun MedicationsView(
             )
         },
         onAdd = { navController.navigate(Screen.AddMedication.route) },
+        onScan = { navController.navigate(Screen.Scan.route) },
+        onPrescription = { navController.navigate(Screen.Prescription.route) },
         onShareList = {
             val intentShare = Intent(Intent.ACTION_SEND)
             intentShare.setType("text/plain")
@@ -85,9 +88,27 @@ fun MedicationsViewContent(
     canAdd : Boolean = true,
     onOpen : (Medication) -> Unit = {},
     onAdd : () -> Unit = {},
+    onScan : () -> Unit = {},
+    onPrescription : () -> Unit = {},
     onShareList : () -> Unit = {}
 ){
     Column(modifier = modifier.fillMaxSize()) {
+        // Atalhos com leitura no telemóvel: código da caixa e receita
+        if (canAdd) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(modifier = Modifier.weight(1f), onClick = onScan) {
+                    Text("Confirmar caixa")
+                }
+                FilledTonalButton(modifier = Modifier.weight(1f), onClick = onPrescription) {
+                    Text("Fotografar receita")
+                }
+            }
+        }
         Box(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center

@@ -1,6 +1,7 @@
 package ipca.healthcode.ulscare.ui.medication
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -143,20 +144,36 @@ fun MedicationDetailViewContent(
             onClick = onExplain,
             enabled = !uiState.isExplaining
         ) {
-            Text("Para que serve? (explicação simples)")
+            Text("Explicar a minha medicação")
         }
         if (uiState.isExplaining) CircularProgressIndicator()
-        uiState.explanation?.let {
+        uiState.topics.forEach { topic ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (topic.isAlert) MaterialTheme.colorScheme.errorContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .clickable { Speaker.speak("${topic.title}. ${topic.text}") }
+                    .padding(12.dp)
+            ) {
+                Text(topic.title, style = MaterialTheme.typography.titleMedium)
+                Text(topic.text, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (uiState.topics.isNotEmpty()) {
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { Speaker.speak(uiState.topics.joinToString(". ") { "${it.title}. ${it.text}" }) }
+            ) {
+                Text("Ouvir tudo")
+            }
+        }
+        uiState.explanationNote?.let {
             Text(
                 it,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(12.dp),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                "Texto gerado automaticamente. Não substitui o médico ou o farmacêutico.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary
             )
