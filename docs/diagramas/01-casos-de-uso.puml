@@ -5,7 +5,7 @@ left to right direction
 
 actor "Utente" as U
 actor "Cuidador\nautorizado" as C
-actor "Gemini\n(Firebase AI Logic)" as IA
+actor "Servidor de IA\n(MedGemma)" as IA
 
 rectangle "ULS Care · app Android" {
   package "UC1 · Gerir a medicação" {

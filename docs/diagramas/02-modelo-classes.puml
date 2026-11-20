@@ -6,6 +6,29 @@ class User {
   id : String
   name : String
   email : String
+  profile : UserProfile
+}
+
+enum UserProfile {
+  SENIOR
+  ADULTO
+  CRIANCA
+}
+
+class Leaflet {
+  id : String
+  key : String
+  name : String
+  activeIngredient : String
+  dose : String
+  gtin : String
+  purpose : String
+  howToTake : String
+  missedDose : String
+  warnings : String
+  sideEffects : String
+  source : String
+  fullText() : String
 }
 
 class Medication {
@@ -108,6 +131,15 @@ Medication ..> MedicationStatus
 Intake ..> IntakeStatus
 CareLink ..> CareLinkStatus
 CareLink ..> CarePermission
+
+User ..> UserProfile
+Medication ..> Leaflet : mesmo princípio ativo (key)
+
+note right of Leaflet
+  Coleção global «leaflets»: texto validado
+  do Folheto Informativo (Infomed).
+  Base de conhecimento do RAG; só leitura na app.
+end note
 
 note right of Lesson
   Coleção global «lessons».

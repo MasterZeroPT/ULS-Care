@@ -142,7 +142,7 @@ participant MedicationDetailView as V
 participant MedicationDetailViewModel as VM
 participant Speaker as S
 database Firestore as DB
-participant "Gemini\n(Firebase AI Logic)" as IA
+participant "Servidor de IA\nMedGemma (API OpenAI)" as IA
 V -> VM : fetchMedication(patientId, id)
 VM -> DB : medications/{id}.addSnapshotListener
 VM -> DB : intakes de hoje desta caixa
@@ -157,12 +157,21 @@ V -> S : speak(texto)
 U -> V : «Já tomei» numa hora
 V -> VM : register(hora, TOMADA)
 VM -> DB : intakes.add(Intake com registeredBy)
-U -> V : «Para que serve?»
+U -> V : «Explicar a minha medicação»
 V -> VM : explain()
-VM -> IA : generateContent(nome + princípio ativo)
-note right : não se envia o nome\nda pessoa nem outros dados
-IA --> VM : 3 frases simples
-VM --> V : explicação + aviso «não substitui o médico»
+VM -> DB : leaflets.whereEqualTo("key", princípio ativo)
+DB --> VM : folheto validado (Infomed)
+VM -> DB : users/{uid}.profile
+alt perfil Criança ou servidor indisponível
+  VM --> V : tópicos do próprio folheto, sem IA
+else
+  VM -> IA : chat(prompt do perfil, texto do folheto)
+  note right : RAG: só o folheto público.\nNunca o nome nem dados da pessoa.
+  IA --> VM : JSON com 4 tópicos
+  VM --> V : Para que serve · Como tomar ·\nSe se esquecer · Sinais de alerta
+end
+U -> V : toca num tópico / «Ouvir tudo»
+V -> S : speak(tópicos)
 @enduml
 
 @startuml seq-06-lembrete
@@ -310,4 +319,70 @@ T -> S : speak(título + texto do ecrã)
 U -> V : «Terminar sessão»
 V -> A : signOut()
 V -> V : navigate(Login)
+@enduml
+
+@startuml seq-12-receita
+!include estilo.iuml
+title Ecrã «Fotografar receita» (PrescriptionView) · OCR + anonimização + revisão
+autonumber
+actor Utente as U
+participant PrescriptionView as V
+participant PrescriptionViewModel as VM
+participant "ML Kit OCR\n(no telemóvel)" as OCR
+participant "Anonymizer\n(no telemóvel)" as AN
+participant "Servidor de IA\nMedGemma (API OpenAI)" as IA
+database "Firestore\nmedications" as DB
+U -> V : fotografa a guia de tratamento
+V -> VM : readPhoto(bitmap)
+VM -> OCR : process(imagem)
+OCR --> VM : texto completo
+VM -> AN : anonymize(texto)
+AN --> VM : excerto clínico + lista do que foi retirado
+VM --> V : «Retirado no telemóvel» + «Só isto segue»
+note right : a fotografia e os dados\npessoais não saem do telemóvel
+U -> V : «Continuar»
+V -> VM : organize()
+alt servidor disponível
+  VM -> IA : chat(extração, excerto anonimizado, JSON)
+  IA --> VM : {"medicamentos":[...]}
+else sem servidor
+  VM -> VM : parsePrescriptionLocally()
+end
+VM --> V : cartões para rever (passo obrigatório)
+U -> V : corrige campos / remove linhas
+U -> V : «Está certo · ativar lembretes»
+V -> VM : confirm()
+VM -> DB : medications.add() por cada linha
+V -> V : popBackStack(Medications)
+note right : MedicationsView agenda\nos lembretes (AlarmManager)
+@enduml
+
+@startuml seq-13-caixa
+!include estilo.iuml
+title Ecrã «Confirmar a caixa» (ScanView) · DataMatrix no telemóvel
+autonumber
+actor Utente as U
+participant ScanView as V
+participant "CameraX +\nML Kit Barcode" as CAM
+participant ScanViewModel as VM
+database "Firestore\nleaflets · medications · intakes" as DB
+V -> VM : fetchNextDose()
+VM -> DB : caixas ativas + tomas de hoje
+VM --> V : toma pendente (ex.: 20:00)
+U -> V : aponta a câmara ao código, dentro da mira
+CAM -> CAM : zoom automático até ler o código
+CAM --> V : rawValue (DataMatrix GS1 ou EAN-13)
+V -> VM : onCode(raw)
+VM -> VM : gtinFrom(raw)
+VM -> DB : leaflets.whereEqualTo("gtin", gtin)
+DB --> VM : nome e dosagem oficiais
+alt é a caixa da toma pendente
+  VM --> V : «É a caixa certa» + instrução
+  U -> V : «Ouvir a instrução» / «Sim, já tomei»
+  V -> VM : registerTaken()
+  VM -> DB : intakes.add(TOMADA)
+else outra caixa ou código desconhecido
+  VM --> V : aviso; não regista a toma
+  U -> V : «Ler o texto» (plano B: OCR)
+end
 @enduml

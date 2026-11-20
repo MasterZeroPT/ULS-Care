@@ -19,10 +19,11 @@ HealthCode · Grupo 12 · Projeto Aplicado (LESI, IPCA) · 2026/27.
 
 1. Clonar para uma pasta **sem acentos nem «º»** no caminho (o Android Gradle Plugin falha no Windows com caminhos não-ASCII).
 2. Na consola Firebase: criar o projeto, adicionar a app Android `ipca.healthcode.ulscare` e pôr o `google-services.json` em `app/` (não vai para o git).
-3. Ativar Authentication (email/palavra-passe), Cloud Firestore (região UE) e Firebase AI Logic (Gemini Developer API).
+3. Ativar Authentication (email/palavra-passe) e Cloud Firestore (região UE); carregar os folhetos de `leaflets-demo.json` na coleção `leaflets`.
+4. (Opcional) Servidor de IA com API compatível com OpenAI (MedGemma): em `local.properties` pôr `ai.baseUrl=https://…/v1`, `ai.model=…` e `ai.key=…`. Sem servidor, a app organiza a receita no telemóvel e mostra o texto validado do folheto.
 4. Copiar `firestore.rules` para as regras do Firestore.
 5. Abrir no Android Studio e correr.
 
 ## Ecrãs
 
-Entrar/Criar conta · Início (próxima toma) · As minhas caixas · Adicionar caixa (fotografia + OCR, aviso de princípio ativo repetido) · O meu medicamento (ouvir, registar toma, explicação com IA) · Notificação de lembrete (Já tomei / Adiar 20 min) · Os meus cuidados · Preparar a consulta (perguntas por texto ou voz) · Aprender · Preciso de ajuda (112, SNS 24) · Apoiar quem cuida (convite, aceitação, terminar partilha) · Definições (letra maior, áudio).
+Entrar/Criar conta · Início (próxima toma) · As minhas caixas · Adicionar caixa (fotografia + OCR, aviso de princípio ativo repetido) · Confirmar caixa (CameraX + ML Kit DataMatrix/EAN-13) · Fotografar receita (OCR + anonimização no telemóvel, IA organiza, revisão obrigatória) · O meu medicamento (ouvir, registar toma, explicar a medicação com RAG sobre o folheto validado, ajustado ao perfil) · Notificação de lembrete (Já tomei / Adiar 20 min) · Os meus cuidados · Preparar a consulta (perguntas por texto ou voz) · Aprender · Preciso de ajuda (112, SNS 24) · Apoiar quem cuida (convite, aceitação, terminar partilha) · Definições (letra maior, áudio, perfil sénior/adulto/criança).

@@ -83,4 +83,48 @@ ReminderReceiver --> FirestoreHelpers
 HomeViewModel --> FirestoreHelpers
 MedicationDetailViewModel --> FirestoreHelpers
 MedicationDetailView --> Speaker
+
+package "ui.scan / ui.prescription" {
+  class ScanView <<Composable>>
+  class ScanViewModel {
+    uiState : StateFlow<ScanViewState>
+    fetchNextDose()
+    onCode(raw)
+    registerTaken()
+  }
+  class PrescriptionView <<Composable>>
+  class PrescriptionViewModel {
+    uiState : StateFlow<PrescriptionViewState>
+    readPhoto(bitmap)
+    organize()
+    editItem(i, item)
+    confirm(onSaved)
+  }
+}
+
+package "ai" {
+  class Anonymizer <<object>> {
+    anonymize(text) : AnonymizedText
+  }
+  class AiClient <<object>> {
+    isConfigured : Boolean
+    chat(system, user, json) : String
+  }
+  class MedicationAi <<object>> {
+    explainSystemPrompt(profile, forCaregiver)
+    extractSystemPrompt
+    parseTopics(json)
+    parsePrescription(json)
+    leafletTopics(leaflet)
+  }
+}
+
+ScanView --> ScanViewModel : viewModel()
+PrescriptionView --> PrescriptionViewModel : viewModel()
+PrescriptionViewModel --> Anonymizer
+PrescriptionViewModel --> AiClient
+PrescriptionViewModel --> MedicationAi
+MedicationDetailViewModel --> AiClient
+MedicationDetailViewModel --> MedicationAi
+ScanViewModel --> FirestoreHelpers
 @enduml
