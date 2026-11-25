@@ -1,33 +1,67 @@
-!pragma layout smetana
-skinparam defaultFontName Arial
-skinparam defaultFontSize 13
+' Estilo institucional ULS Care (HealthCode · IPCA)
+' Motor Graphviz (sem smetana) para disposicao limpa e sem sobreposicoes
+skinparam dpi 180
+skinparam defaultFontName "Segoe UI", Arial, Helvetica, sans-serif
+skinparam defaultFontSize 12
 skinparam shadowing false
-skinparam roundCorner 6
-skinparam backgroundColor white
+skinparam roundCorner 8
+skinparam backgroundColor #FFFFFF
+skinparam padding 4
+skinparam nodesep 38
+skinparam ranksep 46
+
 skinparam ArrowColor #104C4E
+skinparam ArrowThickness 1.2
 skinparam ArrowFontColor #173D40
+skinparam ArrowFontSize 11
+
 skinparam BorderColor #104C4E
-skinparam ClassBackgroundColor #F4F8F7
+skinparam TitleFontSize 15
+skinparam TitleFontStyle bold
+skinparam TitleFontColor #0D3B3D
+
+skinparam ClassBackgroundColor #F5F9F8
 skinparam ClassBorderColor #104C4E
-skinparam ClassHeaderBackgroundColor #E6EFEE
-skinparam StateBackgroundColor #F4F8F7
+skinparam ClassHeaderBackgroundColor #E1EEEC
+skinparam ClassFontColor #102F31
+skinparam ClassAttributeFontColor #1B3F42
+
+skinparam StateBackgroundColor #F5F9F8
 skinparam StateBorderColor #104C4E
-skinparam UsecaseBackgroundColor #F4F8F7
+skinparam StateFontColor #102F31
+skinparam StateAttributeFontColor #38585B
+
+skinparam UsecaseBackgroundColor #F5F9F8
 skinparam UsecaseBorderColor #104C4E
+skinparam UsecaseFontColor #102F31
 skinparam ActorBorderColor #104C4E
-skinparam ActorBackgroundColor #E6EFEE
-skinparam ComponentBackgroundColor #F4F8F7
+skinparam ActorBackgroundColor #E1EEEC
+skinparam ActorFontColor #102F31
+
+skinparam ComponentBackgroundColor #F5F9F8
 skinparam ComponentBorderColor #104C4E
-skinparam PackageBorderColor #607773
-skinparam NoteBackgroundColor #FBF3E6
+skinparam ComponentFontColor #102F31
+skinparam RectangleBorderColor #104C4E
+skinparam RectangleBackgroundColor #FAFCFB
+skinparam PackageBorderColor #5C7C79
+skinparam PackageBackgroundColor #FFFFFF
+skinparam PackageFontColor #0D3B3D
+
+skinparam NoteBackgroundColor #FDF6E7
 skinparam NoteBorderColor #C9A36A
-skinparam ParticipantBackgroundColor #F4F8F7
+skinparam NoteFontColor #4A3B22
+
+skinparam ParticipantBackgroundColor #F5F9F8
 skinparam ParticipantBorderColor #104C4E
+skinparam ParticipantFontColor #102F31
 skinparam SequenceLifeLineBorderColor #8FA9A5
-skinparam SequenceGroupBorderColor #607773
-skinparam SequenceGroupHeaderFontColor #104C4E
-skinparam DatabaseBackgroundColor #E6EFEE
+skinparam SequenceGroupBorderColor #5C7C79
+skinparam SequenceGroupHeaderFontColor #0D3B3D
+skinparam SequenceGroupBackgroundColor #EEF5F4
+skinparam SequenceBoxBorderColor #8FA9A5
+
+skinparam DatabaseBackgroundColor #E1EEEC
 skinparam DatabaseBorderColor #104C4E
-skinparam TitleFontSize 16
-skinparam TitleFontColor #104C4E
+skinparam DatabaseFontColor #102F31
+
 hide circle

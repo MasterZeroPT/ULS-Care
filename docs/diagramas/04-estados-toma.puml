@@ -1,30 +1,42 @@
 @startuml
 !include estilo.iuml
-title Estados de uma toma (lembrete + registo)
+title Diagrama de Estados — Ciclo de Vida de uma Toma (Intake)
+top to bottom direction
+skinparam nodesep 45
+skinparam ranksep 42
 
-[*] --> Agendada : caixa guardada com hora\n/ ReminderScheduler.schedule()
-Agendada --> Notificada : chega a hora\n/ notificação com som e luz
-Notificada --> Adiada : «Adiar 20 min»
-Adiada --> Notificada : passaram 20 min
+[*] --> Agendada : caixa ativa com hora\n/ ReminderScheduler.scheduleAll()
+
+state "Agendada" as Agendada : alarme diário ativo\nno AlarmManager
+state "Notificada" as Notificada : notificação alta prioridade\n(som e luz)
+state "Adiada" as Adiada : novo alarme em +20 min
+state "Por registar" as PorRegistar : visível no cartão\n«Próxima toma» no Início
+
+state "Tomada" as Tomada : status = TOMADA\nregisteredBy = utente ou cuidador
+state "Não tomada" as NaoTomada : status = NAO_TOMADA\naviso genérico: não tomar a dobrar
+state "Com dúvida" as Duvida : status = DUVIDA\ncria Question para a consulta
+
+Agendada --> Notificada : chega a hora marcada
+Agendada --> PorRegistar : utente abre a app\nantes da hora
+
+Notificada --> Adiada : toca «Adiar 20 min»
+Adiada --> Notificada : decorrem 20 minutos
 Notificada --> PorRegistar : notificação ignorada
-Agendada --> PorRegistar : app aberta antes da hora
+Notificada --> Tomada : toca «Já tomei»\nna notificação
 
 PorRegistar --> Tomada : «Sim, já tomei»
-Notificada --> Tomada : «Já tomei»
 PorRegistar --> NaoTomada : «Ainda não»
-PorRegistar --> Duvida : «Tenho uma dúvida»\n/ cria Question
-
-state "Por registar" as PorRegistar
-state "Tomada" as Tomada : status = TOMADA\nregisteredBy = utente ou cuidador
-state "Não tomada" as NaoTomada : mostra aviso:\nnão tomar a dobrar
-state "Dúvida" as Duvida : pergunta guardada\npara a consulta
+PorRegistar --> Duvida : «Tenho uma dúvida»\n/ addQuestion()
 
 Tomada --> [*]
 NaoTomada --> [*]
 Duvida --> [*]
 
-note bottom of Agendada
-  No dia seguinte o mesmo alarme gera
-  uma nova toma (alarme diário).
+note right of Agendada
+  No dia seguinte, o alarme diário
+  origina uma nova ocorrência de toma.
+  Atender ou abrir a notificação não
+  regista automaticamente TOMADA.
 end note
+
 @enduml

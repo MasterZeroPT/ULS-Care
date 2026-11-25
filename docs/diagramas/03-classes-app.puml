@@ -1,130 +1,57 @@
 @startuml
 !include estilo.iuml
 set separator none
-title Organização do código (padrão das aulas de PDM: View + ViewModel + estado)
+title Organização do código — MVVM com Jetpack Compose
+top to bottom direction
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam linetype polyline
 
-package "ipca.healthcode.ulscare" {
-  class MainActivity {
-    Scaffold + NavHost
-    onCreate()
-  }
-  abstract class Screen <<sealed>> {
-    route : String
-  }
-  class Speaker <<object>> {
-    init(context)
-    speak(text)
-  }
-  class FirestoreHelpers <<funções>> {
-    userCollection(uid, nome)
-    registerIntake(...)
-    addQuestion(...)
-    nextDose(meds, tomas)
-  }
+class MainActivity {
+  Scaffold + NavHost
+}
+abstract class Screen <<sealed>>
+
+package "Vistas (Composable)" {
+  class MedicationsView
+  class AddMedicationView
+  class MedicationDetailView
 }
 
-package "ui.medication" {
-  class MedicationsView <<Composable>>
-  class MedicationsViewModel {
-    uiState : StateFlow<MedicationsViewState>
-    fetchMedications(patientId)
-    consultationList()
-  }
-  class AddMedicationView <<Composable>>
+package "ViewModels (StateFlow)" {
+  class MedicationsViewModel
   class AddMedicationViewModel {
-    uiState : StateFlow<AddMedicationViewState>
     readPhoto(bitmap)
-    save(onSaved)
-    saveAnyway(onSaved)
-    saveDoubt(onSaved)
+    save() / saveAnyway() / saveDoubt()
   }
-  class MedicationDetailView <<Composable>>
   class MedicationDetailViewModel {
-    uiState : StateFlow<MedicationDetailViewState>
-    fetchMedication(patientId, id)
     register(time, status)
     explain()
-    stop()
   }
 }
 
-package "outros ecrãs (home, care, learn, caregiver, login)" {
-  class HomeViewModel
-  class QuestionsViewModel
-  class LearnViewModel
-  class CaregiverViewModel
-  class LoginViewModel
-}
-
-package "reminders" {
-  class ReminderScheduler <<object>> {
-    scheduleAll(context, meds)
+package "Serviços" {
+  class FirestoreHelpers <<funções>> {
+    registerIntake() · addQuestion()
+    nextDose()
   }
-  class ReminderReceiver <<BroadcastReceiver>> {
-    onReceive(context, intent)
-  }
-}
-
-package "ui.components" {
-  class MyTopBar <<Composable>>
-  class MyBottomBar <<Composable>>
-  class MenuRow <<Composable>>
+  class "ML Kit\nOCR + Barcode" as MLKit <<local>>
+  class ReminderScheduler <<object>>
+  class ReminderReceiver <<BroadcastReceiver>>
 }
 
 MainActivity --> Screen
-MainActivity --> MyTopBar
-MainActivity --> MyBottomBar
-MedicationsView --> MedicationsViewModel : viewModel()
-AddMedicationView --> AddMedicationViewModel : viewModel()
-MedicationDetailView --> MedicationDetailViewModel : viewModel()
-MedicationsView --> ReminderScheduler
+MedicationsView --> MedicationsViewModel
+AddMedicationView --> AddMedicationViewModel
+MedicationDetailView --> MedicationDetailViewModel
+
+MedicationsViewModel --> ReminderScheduler
 ReminderScheduler ..> ReminderReceiver : AlarmManager
-ReminderReceiver --> FirestoreHelpers
-HomeViewModel --> FirestoreHelpers
+AddMedicationViewModel --> MLKit
 MedicationDetailViewModel --> FirestoreHelpers
-MedicationDetailView --> Speaker
 
-package "ui.scan / ui.prescription" {
-  class ScanView <<Composable>>
-  class ScanViewModel {
-    uiState : StateFlow<ScanViewState>
-    fetchNextDose()
-    onCode(raw)
-    registerTaken()
-  }
-  class PrescriptionView <<Composable>>
-  class PrescriptionViewModel {
-    uiState : StateFlow<PrescriptionViewState>
-    readPhoto(bitmap)
-    organize()
-    editItem(i, item)
-    confirm(onSaved)
-  }
-}
-
-package "ai" {
-  class Anonymizer <<object>> {
-    anonymize(text) : AnonymizedText
-  }
-  class AiClient <<object>> {
-    isConfigured : Boolean
-    chat(system, user, json) : String
-  }
-  class MedicationAi <<object>> {
-    explainSystemPrompt(profile, forCaregiver)
-    extractSystemPrompt
-    parseTopics(json)
-    parsePrescription(json)
-    leafletTopics(leaflet)
-  }
-}
-
-ScanView --> ScanViewModel : viewModel()
-PrescriptionView --> PrescriptionViewModel : viewModel()
-PrescriptionViewModel --> Anonymizer
-PrescriptionViewModel --> AiClient
-PrescriptionViewModel --> MedicationAi
-MedicationDetailViewModel --> AiClient
-MedicationDetailViewModel --> MedicationAi
-ScanViewModel --> FirestoreHelpers
+legend bottom
+  Os restantes ecrãs (home, care, learn, caregiver, login, settings) seguem o mesmo padrão View + ViewModel + estado
+  e usam FirestoreHelpers. Componentes comuns: MyTopBar, MyBottomBar, MenuRow. Voz: object Speaker (TextToSpeech pt-PT).
+endlegend
 @enduml

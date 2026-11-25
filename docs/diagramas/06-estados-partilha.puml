@@ -1,17 +1,24 @@
 @startuml
 !include estilo.iuml
-title Estados da autorização de acompanhamento (CareLink)
+title Diagrama de Estados — Autorização de Acompanhamento (CareLink)
+left to right direction
+skinparam nodesep 45
+skinparam ranksep 70
 
-[*] --> Pendente : utente envia convite\ncom permissões
-state "Pendente" as Pendente : status = PENDENTE
-state "Ativa" as Ativa : status = ATIVA\nregras do Firestore\npermitem o acesso
-state "Recusada" as Recusada : status = RECUSADA
-state "Terminada" as Revogada : status = REVOGADA\nnovos acessos bloqueados
+state "Pendente" as P : PENDENTE
+state "Ativa" as A : ATIVA\nacesso conforme permissões
+state "Recusada" as R : RECUSADA
+state "Terminada" as T : REVOGADA\nacessos bloqueados
 
-Pendente --> Ativa : cuidador aceita
-Pendente --> Recusada : cuidador recusa
-Pendente --> Revogada : utente cancela\n[confirmação]
-Ativa --> Revogada : utente termina partilha\n[confirmação]
-Recusada --> Pendente : utente volta a convidar
-Revogada --> Pendente : utente volta a convidar
+[*] --> P : utente envia convite
+P --> A : cuidador aceita
+P --> R : cuidador recusa
+A --> T : utente termina\n[confirmação]
+R --> [*]
+T --> [*]
+
+note bottom of P
+  Depois de RECUSADA ou REVOGADA, o utente
+  pode enviar um novo convite (novo ciclo).
+end note
 @enduml

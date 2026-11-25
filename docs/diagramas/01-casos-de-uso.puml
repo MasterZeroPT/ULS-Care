@@ -1,46 +1,80 @@
-@startuml
+@startuml uc-01-medicacao
 !include estilo.iuml
-title Casos de uso principais da ULS Care (entrega PA)
+title UC1 — Adicionar caixa ou receita e obter explicação
 left to right direction
+skinparam nodesep 25
+skinparam ranksep 70
 
 actor "Utente" as U
-actor "Cuidador\nautorizado" as C
-actor "Servidor de IA\n(MedGemma)" as IA
+actor "Infomed /\nInfarmed" as INF
+actor "Serviço de IA\n(LLM)" as IA
 
-rectangle "ULS Care · app Android" {
-  package "UC1 · Gerir a medicação" {
-    usecase "Adicionar caixa\n(medicamento, suplemento, chá)" as UC1
-    usecase "Fotografar embalagem\ne ler texto (OCR)" as UC1a
-    usecase "Avisar princípio ativo\nrepetido" as UC1b
-    usecase "Guardar dúvida\npara a consulta" as UC1c
-    usecase "Explicar para que serve" as UC1d
-  }
-  package "UC2 · Responder ao lembrete" {
-    usecase "Responder ao lembrete\ne registar a toma" as UC2
-    usecase "Adiar 20 minutos" as UC2a
-    usecase "Agendar lembretes\ndas horas da caixa" as UC2b
-  }
-  package "UC3 · Acompanhamento autorizado" {
-    usecase "Convidar cuidador\ne escolher permissões" as UC3a
-    usecase "Aceitar ou recusar convite" as UC3b
-    usecase "Consultar caixas e\nregistar toma da pessoa" as UC3
-    usecase "Verificar permissão" as UC3c
-    usecase "Terminar partilha" as UC3d
-  }
+rectangle "ULS Care" {
+  usecase "Adicionar caixa ou receita" as UC1
+  usecase "Ler DataMatrix / EAN-13\nou OCR local" as A
+  usecase "Anonimizar texto\nlocalmente" as B
+  usecase "Confirmar dados lidos" as C
+  usecase "Detetar princípio\nativo duplicado" as D
+  usecase "Guardar dúvida\npara a consulta" as E
+  usecase "Agendar lembretes" as F
+  usecase "Explicar medicamento\nem linguagem simples" as G
 }
 
 U --> UC1
+U --> G
+UC1 ..> C : <<include>>
+UC1 ..> D : <<include>>
+UC1 ..> F : <<include>>
+A .up.> UC1 : <<extend>>
+E .up.> D : <<extend>>
+A ..> B : <<include>>
+A -- INF
+G -- INF
+G -- IA
+@enduml
+
+@startuml uc-02-lembretes
+!include estilo.iuml
+title UC2 — Responder ao lembrete e registar a toma
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 60
+
+actor "Utente" as U
+
+rectangle "ULS Care" {
+  usecase "Responder ao lembrete\ne registar a toma" as UC2
+  usecase "Adiar 20 minutos" as A
+  usecase "Registar dúvida\nsobre a toma" as B
+}
+
 U --> UC2
-U --> UC3a
-C --> UC3b
-C --> UC3
-UC1 ..> UC1b : <<include>>
-UC1a ..> UC1 : <<extend>>
-UC1c ..> UC1b : <<extend>>\n[aviso mostrado]
-UC1d ..> UC1 : <<extend>>
-UC1d --> IA
-UC2 ..> UC2b : <<include>>
-UC2a ..> UC2 : <<extend>>
-UC3 ..> UC3c : <<include>>
-UC3d ..> UC3a : <<extend>>
+A .up.> UC2 : <<extend>>
+B .up.> UC2 : <<extend>>
+@enduml
+
+@startuml uc-03-cuidador
+!include estilo.iuml
+title UC3 — Acompanhamento autorizado pelo cuidador
+left to right direction
+skinparam nodesep 30
+skinparam ranksep 70
+
+actor "Utente" as U
+actor "Cuidador\nautorizado" as C
+
+rectangle "ULS Care" {
+  usecase "Convidar cuidador e\ndefinir permissões" as A
+  usecase "Terminar partilha" as B
+  usecase "Aceitar ou\nrecusar convite" as D
+  usecase "Consultar caixas e registar\ntoma assistida" as E
+  usecase "Verificar permissão\nativa" as F
+}
+
+U --> A
+U --> B
+U -[hidden]down- C
+C --> D
+C --> E
+E ..> F : <<include>>
 @enduml

@@ -1,30 +1,29 @@
 @startuml
 !include estilo.iuml
-title Estados de uma caixa (Medication)
+title Diagrama de Estados — Ciclo de Vida de uma Caixa (Medication)
+top to bottom direction
+skinparam nodesep 50
+skinparam ranksep 45
 
-[*] --> EmEdicao : «Adicionar caixa»
-state "Em edição" as EmEdicao
-state "A ler fotografia" as Ocr
-state "Aviso de duplicação" as Aviso
-state "Ativo" as Ativo : status = ATIVO\nlembretes agendados
-state "Terminado" as Terminado : status = TERMINADO\nfica no histórico
+state "Em edição" as Ed : preenchimento manual\nou campos sugeridos
+state "A ler embalagem / receita" as Le : CameraX + ML Kit local
+state "A aguardar confirmação" as Co : revisão humana obrigatória
+state "Aviso de duplicação" as Av : mesmo princípio ativo
+state "Ativo" as At : lembretes agendados
+state "Suspenso" as Su : indicação clínica
+state "Terminado" as Te : fica no histórico
 
-EmEdicao --> Ocr : fotografar embalagem
-Ocr --> EmEdicao : texto lido [confirmar campos]\nou falha [escrever à mão]
-EmEdicao --> EmEdicao : guardar [campos inválidos]\n/ mostra erro
-EmEdicao --> Aviso : guardar [mesmo princípio ativo]
-EmEdicao --> Ativo : guardar [sem duplicação]
-Aviso --> Ativo : «Guardar a caixa na mesma»
-Aviso --> [*] : «Guardar dúvida para a consulta»\n/ cria Question
-Aviso --> EmEdicao : fechar aviso
-EmEdicao --> [*] : voltar atrás
-
-Ativo --> Terminado : «Deixei de tomar»
-Terminado --> [*]
-
-note right of Ativo
-  SUSPENSO está previsto no modelo
-  (indicação do profissional) mas
-  ainda não tem ecrã na v1.
-end note
+[*] --> Ed : «Adicionar caixa»
+Ed --> Le : fotografar
+Le --> Co : leitura concluída
+Le --> Ed : falha [escrever à mão]
+Co --> Ed : confirmar / corrigir
+Ed --> Av : guardar [duplicado]
+Ed --> At : guardar [sem duplicação]
+Av --> At : «Guardar na mesma»
+Av --> [*] : «Guardar dúvida»
+At --> Su : suspender
+Su --> At : retomar
+At --> Te : «Deixei de tomar»
+Te --> [*]
 @enduml

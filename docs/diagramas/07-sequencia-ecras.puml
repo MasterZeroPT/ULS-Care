@@ -91,25 +91,30 @@ end
 
 @startuml seq-04-adicionar-caixa
 !include estilo.iuml
-title Ecrã «Adicionar uma caixa» (AddMedicationView) · OCR e aviso de duplicação
+title Ecrã «Adicionar uma caixa» (AddMedicationView) · DataMatrix/OCR, Anonimização e Duplicação
 autonumber
 actor Utente as U
 participant AddMedicationView as V
 participant AddMedicationViewModel as VM
-participant "ML Kit\n(no telemóvel)" as OCR
+participant "CameraX +\nML Kit (Local)" as ML
+participant "Filtro PII +\nInfomed/LLM" as AI
 database "Firestore" as DB
-opt fotografar embalagem
-  U -> V : «Fotografar a embalagem»
-  V -> V : TakePicturePreview()
-  V -> VM : readPhoto(bitmap)
-  VM -> OCR : process(InputImage)
-  alt texto lido
-    OCR --> VM : texto
-    VM --> V : nome e dose sugeridos + «confirme os dados»
-  else falha
-    OCR --> VM : erro
+opt fotografar embalagem ou receita
+  U -> V : «Fotografar embalagem / receita»
+  V -> ML : CameraX (mira central + auto-zoom)
+  alt Plano A: DataMatrix UE / EAN-13 lido
+    ML --> VM : código GTIN / EAN-13
+    VM -> AI : consultar Infomed (dados oficiais)
+    AI --> VM : nome, princípio ativo e dosagem exata
+  else Plano B: OCR local (receita / embalagem)
+    ML --> VM : texto bruto (foto nunca sai do telemóvel)
+    VM -> AI : filtro local PII -> texto anonimizado -> JSON estrito
+    AI --> VM : campos estruturados sugeridos
+  else falha na leitura
+    ML --> VM : erro
     VM --> V : «escreva os dados à mão»
   end
+  VM --> V : ecrã de revisão «Confirme se os dados estão certos»
 end
 U -> V : confirma/corrige campos, momentos e horas
 U -> V : «Guardar caixa»
@@ -135,14 +140,14 @@ VM --> V : onSaved() -> popBackStack()
 
 @startuml seq-05-detalhe
 !include estilo.iuml
-title Ecrã «O meu medicamento» (MedicationDetailView)
+title Ecrã «O meu medicamento» (MedicationDetailView) · Explicação Adaptada ao Perfil
 autonumber
 actor "Utente ou cuidador" as U
 participant MedicationDetailView as V
 participant MedicationDetailViewModel as VM
-participant Speaker as S
+participant "Speaker\n(TTS pt-PT)" as S
 database Firestore as DB
-participant "Servidor de IA\nMedGemma (API OpenAI)" as IA
+participant "Infomed +\nServiço LLM" as IA
 V -> VM : fetchMedication(patientId, id)
 VM -> DB : medications/{id}.addSnapshotListener
 VM -> DB : intakes de hoje desta caixa
@@ -153,25 +158,16 @@ opt quem vê é o cuidador
 end
 VM --> V : caixa, tomas de hoje, canRegister
 U -> V : «Ouvir este registo»
-V -> S : speak(texto)
+V -> S : speak(texto em pt-PT, offline)
 U -> V : «Já tomei» numa hora
 V -> VM : register(hora, TOMADA)
 VM -> DB : intakes.add(Intake com registeredBy)
-U -> V : «Explicar a minha medicação»
+U -> V : «Explicar bula / Para que serve?»
 V -> VM : explain()
-VM -> DB : leaflets.whereEqualTo("key", princípio ativo)
-DB --> VM : folheto validado (Infomed)
-VM -> DB : users/{uid}.profile
-alt perfil Criança ou servidor indisponível
-  VM --> V : tópicos do próprio folheto, sem IA
-else
-  VM -> IA : chat(prompt do perfil, texto do folheto)
-  note right : RAG: só o folheto público.\nNunca o nome nem dados da pessoa.
-  IA --> VM : JSON com 4 tópicos
-  VM --> V : Para que serve · Como tomar ·\nSe se esquecer · Sinais de alerta
-end
-U -> V : toca num tópico / «Ouvir tudo»
-V -> S : speak(tópicos)
+VM -> IA : medicamento + perfil ativo (sem dados pessoais)
+note right : obtém Folheto Informativo oficial (Infomed)\ne simplifica para o perfil (Sénior ou Cuidador)
+IA --> VM : 3 a 4 tópicos claros em PT-PT
+VM --> V : explicação + aviso «não substitui o médico ou farmacêutico»
 @enduml
 
 @startuml seq-06-lembrete
@@ -319,70 +315,4 @@ T -> S : speak(título + texto do ecrã)
 U -> V : «Terminar sessão»
 V -> A : signOut()
 V -> V : navigate(Login)
-@enduml
-
-@startuml seq-12-receita
-!include estilo.iuml
-title Ecrã «Fotografar receita» (PrescriptionView) · OCR + anonimização + revisão
-autonumber
-actor Utente as U
-participant PrescriptionView as V
-participant PrescriptionViewModel as VM
-participant "ML Kit OCR\n(no telemóvel)" as OCR
-participant "Anonymizer\n(no telemóvel)" as AN
-participant "Servidor de IA\nMedGemma (API OpenAI)" as IA
-database "Firestore\nmedications" as DB
-U -> V : fotografa a guia de tratamento
-V -> VM : readPhoto(bitmap)
-VM -> OCR : process(imagem)
-OCR --> VM : texto completo
-VM -> AN : anonymize(texto)
-AN --> VM : excerto clínico + lista do que foi retirado
-VM --> V : «Retirado no telemóvel» + «Só isto segue»
-note right : a fotografia e os dados\npessoais não saem do telemóvel
-U -> V : «Continuar»
-V -> VM : organize()
-alt servidor disponível
-  VM -> IA : chat(extração, excerto anonimizado, JSON)
-  IA --> VM : {"medicamentos":[...]}
-else sem servidor
-  VM -> VM : parsePrescriptionLocally()
-end
-VM --> V : cartões para rever (passo obrigatório)
-U -> V : corrige campos / remove linhas
-U -> V : «Está certo · ativar lembretes»
-V -> VM : confirm()
-VM -> DB : medications.add() por cada linha
-V -> V : popBackStack(Medications)
-note right : MedicationsView agenda\nos lembretes (AlarmManager)
-@enduml
-
-@startuml seq-13-caixa
-!include estilo.iuml
-title Ecrã «Confirmar a caixa» (ScanView) · DataMatrix no telemóvel
-autonumber
-actor Utente as U
-participant ScanView as V
-participant "CameraX +\nML Kit Barcode" as CAM
-participant ScanViewModel as VM
-database "Firestore\nleaflets · medications · intakes" as DB
-V -> VM : fetchNextDose()
-VM -> DB : caixas ativas + tomas de hoje
-VM --> V : toma pendente (ex.: 20:00)
-U -> V : aponta a câmara ao código, dentro da mira
-CAM -> CAM : zoom automático até ler o código
-CAM --> V : rawValue (DataMatrix GS1 ou EAN-13)
-V -> VM : onCode(raw)
-VM -> VM : gtinFrom(raw)
-VM -> DB : leaflets.whereEqualTo("gtin", gtin)
-DB --> VM : nome e dosagem oficiais
-alt é a caixa da toma pendente
-  VM --> V : «É a caixa certa» + instrução
-  U -> V : «Ouvir a instrução» / «Sim, já tomei»
-  V -> VM : registerTaken()
-  VM -> DB : intakes.add(TOMADA)
-else outra caixa ou código desconhecido
-  VM --> V : aviso; não regista a toma
-  U -> V : «Ler o texto» (plano B: OCR)
-end
 @enduml
