@@ -68,7 +68,14 @@ class ChildReward <<v2>> {
 
 User "1" *-- "0..*" Medication : users/{uid}/medications
 User "1" *-- "0..*" Question : users/{uid}/questions
-User "1" -- "0..*" CareLink : patientId / caregiverId
+User "1 utente" -- "0..*" CareLink : patientId
+User "1 cuidador" -- "0..*" CareLink : caregiverId
+note right of CareLink
+  Um utente pode ter vários cuidadores
+  ao mesmo tempo (um CareLink por cuidador,
+  com permissões e estado próprios).
+  Um cuidador pode acompanhar vários utentes.
+end note
 User "1" *-- "0..*" ChildReward : users/{uid}/rewards
 Medication "1" <-- "0..*" Intake : medicationId
 
