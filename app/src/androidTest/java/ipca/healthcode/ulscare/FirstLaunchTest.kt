@@ -27,8 +27,9 @@ class FirstLaunchTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    // 10 s: num emulador acabado de arrancar o primeiro ecrã pode demorar
     private fun waitForText(text : String) {
-        compose.waitUntil(5000) {
+        compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
     }

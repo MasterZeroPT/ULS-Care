@@ -149,7 +149,7 @@ fun LockContent(
             FingerprintButton(onClick = onFingerprint)
             Spacer(Modifier.height(18.dp))
             Text(
-                "Toque no sensor de impressão digital do telemóvel",
+                "Toque no círculo e depois no sensor de impressão digital",
                 style = Uls.type.headline,
                 color = colors.ink,
                 textAlign = TextAlign.Center

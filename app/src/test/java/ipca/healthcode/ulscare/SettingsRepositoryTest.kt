@@ -89,4 +89,18 @@ class SettingsRepositoryTest {
         assertFalse(repository.settings.first().appLock)
         assertFalse(repository.checkPin("2580"))
     }
+
+    @Test
+    fun cincoPinErradosObrigamAEsperarMesmoDepoisDeFecharAApp() = runBlocking {
+        val now = 1_000_000L
+        repeat(SettingsRepository.PIN_MAX_FAILURES - 1) {
+            assertEquals(0L, repository.recordPinFailure(now))
+        }
+        val waitUntil = repository.recordPinFailure(now)
+        assertEquals(now + SettingsRepository.PIN_WAIT_MS, waitUntil)
+        // a espera fica guardada no DataStore, não só na memória do ecrã
+        assertEquals(waitUntil, repository.pinWaitUntil())
+        repository.clearPinFailures()
+        assertEquals(0L, repository.pinWaitUntil())
+    }
 }

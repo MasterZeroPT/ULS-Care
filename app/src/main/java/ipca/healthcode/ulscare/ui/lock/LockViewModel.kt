@@ -26,7 +26,14 @@ class LockViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(LockViewState())
     val uiState : StateFlow<LockViewState> = _uiState
-    private var failures = 0
+
+    init {
+        // se a app foi fechada durante a espera, a espera continua
+        viewModelScope.launch {
+            val waitUntil = settingsRepository.pinWaitUntil()
+            if (waitUntil > System.currentTimeMillis()) waitUntil(waitUntil)
+        }
+    }
 
     fun showPin() {
         _uiState.value = _uiState.value.copy(usePin = true)
@@ -51,6 +58,7 @@ class LockViewModel @Inject constructor(
 
     fun unlock() {
         _uiState.value = _uiState.value.copy(unlocked = true)
+        viewModelScope.launch { settingsRepository.clearPinFailures() }
     }
 
     // Este ViewModel vive tanto como a atividade: limpa-se depois de desbloquear,
@@ -62,26 +70,22 @@ class LockViewModel @Inject constructor(
     private fun check(pin : String) {
         viewModelScope.launch {
             if (settingsRepository.checkPin(pin)) {
-                failures = 0
                 unlock()
                 return@launch
             }
-            failures++
-            if (failures < MAX_FAILURES) {
-                _uiState.value = _uiState.value.copy(pin = "", error = WRONG_PIN)
-                return@launch
-            }
-            // depois de 5 enganos, espera 30 segundos antes de deixar tentar outra vez
-            _uiState.value = _uiState.value.copy(pin = "", error = TOO_MANY, waiting = true)
-            delay(WAIT_MS)
-            failures = 0
-            _uiState.value = _uiState.value.copy(error = null, waiting = false)
+            val waitUntil = settingsRepository.recordPinFailure(System.currentTimeMillis())
+            if (waitUntil > 0) waitUntil(waitUntil)
+            else _uiState.value = _uiState.value.copy(pin = "", error = WRONG_PIN)
         }
     }
 
+    private suspend fun waitUntil(time : Long) {
+        _uiState.value = _uiState.value.copy(usePin = true, pin = "", error = TOO_MANY, waiting = true)
+        delay(time - System.currentTimeMillis())
+        _uiState.value = _uiState.value.copy(error = null, waiting = false)
+    }
+
     companion object {
-        const val MAX_FAILURES = 5
-        const val WAIT_MS = 30_000L
         const val WRONG_PIN = "PIN errado. Tente outra vez."
         const val TOO_MANY = "Muitas tentativas. Espere 30 segundos."
     }

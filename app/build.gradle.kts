@@ -76,6 +76,8 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     // runner e Espresso recentes: as versões antigas não funcionam no Android 17 (API 37)
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // carregar em «Usar PIN» no pedido de impressão digital do Android (fora da app)
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestUtil("androidx.test:orchestrator:1.5.1")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)

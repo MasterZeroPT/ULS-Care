@@ -11,6 +11,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -18,15 +22,17 @@ import org.junit.runner.RunWith
 
 // Bloqueio local com PIN (proposta, secção 3.3). A app é aberta duas vezes:
 // cria-se o PIN, fecha-se e, ao abrir de novo, a app pede o PIN.
-// Pressupõe um telemóvel/emulador sem impressão digital registada (abre logo o teclado).
+// Funciona com e sem impressão digital registada no telemóvel: se o Android abrir o seu
+// pedido de impressão digital, o teste carrega em «Usar PIN».
 @RunWith(AndroidJUnit4::class)
 class AppLockTest {
 
     @get:Rule
     val compose = createEmptyComposeRule()
 
+    // 10 s: num emulador acabado de arrancar o primeiro ecrã pode demorar
     private fun waitForText(text : String) {
-        compose.waitUntil(5000) {
+        compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -65,6 +71,8 @@ class AppLockTest {
         scenario.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitForText("Olá de novo, Ana")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.wait(Until.findObject(By.text("Usar PIN")), 3000)?.click()
         waitForText("Escreva o seu PIN")
         compose.onNodeWithText("Esqueci-me do PIN").assertExists()
 

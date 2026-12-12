@@ -24,7 +24,8 @@ object Biometrics {
         return context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
     }
 
-    // Pede a impressão digital; «Usar PIN» fecha o pedido e mostra o teclado.
+    // Pede a impressão digital. «Usar PIN» (ou impressão digital bloqueada) mostra o teclado;
+    // fechar o pedido com «voltar» deixa a pessoa no ecrã da impressão digital.
     fun askFingerprint(activity : FragmentActivity, onSuccess : () -> Unit, onUsePin : () -> Unit) {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Desbloquear ULS-Care")
@@ -32,7 +33,9 @@ object Biometrics {
             .setAllowedAuthenticators(BIOMETRIC_WEAK)
             .setNegativeButtonText("Usar PIN")
             .build()
-        prompt(activity, onSuccess, onCancel = onUsePin).authenticate(info)
+        prompt(activity, onSuccess, onError = { code ->
+            if (code != BiometricPrompt.ERROR_USER_CANCELED && code != BiometricPrompt.ERROR_CANCELED) onUsePin()
+        }).authenticate(info)
     }
 
     // «Esqueci-me do PIN»: desbloqueia com o bloqueio do próprio telemóvel.
@@ -42,10 +45,10 @@ object Biometrics {
             .setSubtitle("Use o desbloqueio do telemóvel")
             .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
             .build()
-        prompt(activity, onSuccess, onCancel = {}).authenticate(info)
+        prompt(activity, onSuccess, onError = {}).authenticate(info)
     }
 
-    private fun prompt(activity : FragmentActivity, onSuccess : () -> Unit, onCancel : () -> Unit) : BiometricPrompt {
+    private fun prompt(activity : FragmentActivity, onSuccess : () -> Unit, onError : (Int) -> Unit) : BiometricPrompt {
         return BiometricPrompt(
             activity,
             ContextCompat.getMainExecutor(activity),
@@ -55,7 +58,7 @@ object Biometrics {
                 }
 
                 override fun onAuthenticationError(errorCode : Int, errString : CharSequence) {
-                    onCancel()
+                    onError(errorCode)
                 }
             }
         )
