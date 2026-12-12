@@ -3,6 +3,8 @@
 App Android de literacia e segurança do doente para a ULS Barcelos/Esposende.
 HealthCode · Grupo 12 · Projeto Aplicado (LESI, IPCA) · 2026/27.
 
+Aplicação Android desenvolvida em Kotlin e Jetpack Compose.
+
 ## Pastas
 
 | Pasta | O que tem |
