@@ -1,5 +1,10 @@
 package ipca.healthcode.ulscare
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -9,6 +14,16 @@ import javax.inject.Singleton
 // Relógio injetável para datas locais e testes determinísticos (compatível com minSdk 24).
 interface AppClock {
     fun nowMillis() : Long
+
+    // Emite o instante atual e atualiza ao virar cada minuto (usado para próxima toma e meia-noite).
+    fun minuteTicks() : Flow<Long> = flow {
+        while (true) {
+            val current = nowMillis()
+            emit(current)
+            val waitMs = (60_000L - (current % 60_000L)).coerceIn(1_000L, 60_000L)
+            delay(waitMs)
+        }
+    }.distinctUntilChanged { a, b -> (a / 60_000L) == (b / 60_000L) }
 
     fun todayDate() : String = dateKey(nowMillis())
 

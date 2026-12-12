@@ -13,8 +13,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
-class FakeClock(var now : Long = 1_763_755_200_000L) : AppClock {
-    override fun nowMillis() : Long = now
+class FakeClock(initialNow : Long = 1_763_755_200_000L) : AppClock {
+    private val ticks = MutableStateFlow(initialNow)
+
+    var now : Long
+        get() = ticks.value
+        set(value) {
+            ticks.value = value
+        }
+
+    override fun nowMillis() : Long = ticks.value
+
+    override fun minuteTicks() : Flow<Long> = ticks
 }
 
 class FakeMedicationDao : MedicationDao {
@@ -144,5 +154,32 @@ class FakeReminderSync : ReminderSync {
 
     override fun cancelSnooze(medicationId : String, time : String) {
         cancelledSnoozes += medicationId to time
+    }
+}
+
+class FakeAppointmentDao : ipca.healthcode.ulscare.database.AppointmentDao {
+    private val state = MutableStateFlow<List<ipca.healthcode.ulscare.database.AppointmentEntity>>(emptyList())
+
+    override fun observeAll() : Flow<List<ipca.healthcode.ulscare.database.AppointmentEntity>> = state
+
+    override fun observeById(id : String) : Flow<ipca.healthcode.ulscare.database.AppointmentEntity?> =
+        state.map { list -> list.find { it.id == id } }
+
+    override suspend fun getAllOnce() : List<ipca.healthcode.ulscare.database.AppointmentEntity> = state.value
+
+    override suspend fun upsert(entity : ipca.healthcode.ulscare.database.AppointmentEntity) {
+        state.value = state.value.filterNot { it.id == entity.id } + entity
+    }
+
+    override suspend fun upsertAll(entities : List<ipca.healthcode.ulscare.database.AppointmentEntity>) {
+        entities.forEach { upsert(it) }
+    }
+
+    override suspend fun deleteById(id : String) {
+        state.value = state.value.filterNot { it.id == id }
+    }
+
+    override suspend fun deleteAll() {
+        state.value = emptyList()
     }
 }

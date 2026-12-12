@@ -33,14 +33,15 @@ class IntakeRepository @Inject constructor(
             medicationDao.observeAll(),
             intakeDao.observeByDate(date),
             settingsRepository.snoozedDoses,
-        ) { medEntities, intakeEntities, snoozes ->
+            clock.minuteTicks(),
+        ) { medEntities, intakeEntities, snoozes, nowMillis ->
             val meds = medEntities.map { it.toModel() }.filter {
                 it.status == MedicationStatus.ATIVO && !it.asNeeded
             }
             val intakeByKey = intakeEntities.associateBy {
                 Intake.key(it.medicationId, it.date, it.time)
             }
-            buildOccurrences(meds, date, intakeByKey.mapValues { it.value.toModel() }, snoozes, clock.nowMillis())
+            buildOccurrences(meds, date, intakeByKey.mapValues { it.value.toModel() }, snoozes, nowMillis)
         }
     }
 

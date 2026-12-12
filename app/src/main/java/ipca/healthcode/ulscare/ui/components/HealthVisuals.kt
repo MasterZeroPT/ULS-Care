@@ -72,6 +72,23 @@ import kotlin.math.sin
 
 private val BevelEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
+// Valores cromáticos dos componentes gráficos do mockup (sulco bevel e svgMedBox).
+private object BevelRingPalette {
+    val lightWell = Color(0xFFE2E3E3)
+    val darkDiscTop = Color(0xFF3A3C44)
+    val darkDiscBottom = Color(0xFF2F3137)
+}
+
+private object MedBoxPalette {
+    val boxTop = Color(0xFFFFFFFF)
+    val boxBottom = Color(0xFFF1F5F3)
+    val boxBorder = Color(0xFFD0DDD6)
+    val dotHighlight = Color(0xD9FFFFFF)
+    val labelTitle = Color(0xFFD3DFD8)
+    val labelSubtitle = Color(0xFFE2EBE6)
+    val barcode = Color(0xFF899F95)
+}
+
 // Anel bevel 106 dp do mockup (prato exterior, sulco fundo, arco gradiente, disco elevado).
 @Composable
 fun AdherenceRing(
@@ -93,7 +110,7 @@ fun AdherenceRing(
         animationSpec = tween(durationMillis = 900, easing = BevelEase),
         label = "ring"
     )
-    val wellColor = if (colors.isDark) colors.well else Color(0xFFE2E3E3)
+    val wellColor = if (colors.isDark) colors.well else BevelRingPalette.lightWell
 
     Column(
         modifier = modifier
@@ -164,7 +181,7 @@ fun AdherenceRing(
                     )
                     .clip(CircleShape)
                     .background(
-                        if (colors.isDark) Brush.verticalGradient(listOf(Color(0xFF3A3C44), Color(0xFF2F3137)))
+                        if (colors.isDark) Brush.verticalGradient(listOf(BevelRingPalette.darkDiscTop, BevelRingPalette.darkDiscBottom))
                         else Brush.verticalGradient(listOf(colors.surface, colors.surface2))
                     )
                     .border(0.5.dp, colors.sep, CircleShape),
@@ -212,8 +229,8 @@ fun MedBoxArt(
             .size(width = width, height = height)
             .dropShadow(boxShape, Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.10f), offset = DpOffset(0.dp, 4.dp)))
             .clip(boxShape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F3))))
-            .border(1.2.dp, Color(0xFFD0DDD6), boxShape)
+            .background(Brush.verticalGradient(listOf(MedBoxPalette.boxTop, MedBoxPalette.boxBottom)))
+            .border(1.2.dp, MedBoxPalette.boxBorder, boxShape)
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val sx = size.width / 80f
@@ -221,16 +238,16 @@ fun MedBoxArt(
             // Faixa de cor no topo
             drawRect(color = bandColor, topLeft = Offset.Zero, size = Size(size.width, 22f * sy))
             // Ponto branco
-            drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 4f * sx, center = Offset(14f * sx, 11f * sy))
+            drawCircle(color = MedBoxPalette.dotHighlight, radius = 4f * sx, center = Offset(14f * sx, 11f * sy))
             // Linhas do rótulo
             drawRoundRect(
-                color = Color(0xFFD3DFD8),
+                color = MedBoxPalette.labelTitle,
                 topLeft = Offset(10f * sx, 33f * sy),
                 size = Size(58f * sx, 6f * sy),
                 cornerRadius = CornerRadius(3f * sx, 3f * sy)
             )
             drawRoundRect(
-                color = Color(0xFFE2EBE6),
+                color = MedBoxPalette.labelSubtitle,
                 topLeft = Offset(10f * sx, 43f * sy),
                 size = Size(42f * sx, 5f * sy),
                 cornerRadius = CornerRadius(2.5f * sx, 2.5f * sy)
@@ -247,7 +264,7 @@ fun MedBoxArt(
             barOffsets.forEach { bx ->
                 val x = (50f + bx) * sx
                 drawLine(
-                    color = Color(0xFF899F95),
+                    color = MedBoxPalette.barcode,
                     start = Offset(x, 57f * sy),
                     end = Offset(x, 67f * sy),
                     strokeWidth = 1.5f * sx

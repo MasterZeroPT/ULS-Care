@@ -37,7 +37,7 @@ object Seed {
             stockAlertAt = 7,
             colorHex = 0xFF1A5F54L,
             source = "Receita SNS 24 · conferida a 02 nov",
-            createdAt = nowMillis - 3_000L,
+            createdAt = nowMillis - 7L * 86_400_000L,
         ),
         Medication(
             id = "m2",
@@ -56,7 +56,7 @@ object Seed {
             stockAlertAt = 7,
             colorHex = 0xFF9E6D38L,
             source = "Registo manual · conferido a 20 out",
-            createdAt = nowMillis - 2_000L,
+            createdAt = nowMillis - 7L * 86_400_000L,
         ),
         Medication(
             id = "m3",
@@ -75,7 +75,7 @@ object Seed {
             stockAlertAt = 4,
             colorHex = 0xFF2B6699L,
             source = "Receita SNS 24 · conferida a 01 nov",
-            createdAt = nowMillis - 1_000L,
+            createdAt = nowMillis - 7L * 86_400_000L,
         ),
     )
 

@@ -63,7 +63,9 @@ class DuplicateWarningViewModel @Inject constructor(
     }
 
     fun saveAnyway(onSaved : () -> Unit) {
-        val candidate = _uiState.value.conflict?.candidate ?: return
+        val state = _uiState.value
+        if (!state.hasPendingCandidate) return
+        val candidate = state.conflict?.candidate ?: return
         viewModelScope.launch {
             medicationRepository.save(candidate, allowDuplicate = true)
             draftStore.clear()
@@ -72,7 +74,9 @@ class DuplicateWarningViewModel @Inject constructor(
     }
 
     fun saveQuestionForNurseOrDoctor(onDone : () -> Unit) {
-        val conflict = _uiState.value.conflict ?: return
+        val state = _uiState.value
+        if (!state.hasPendingCandidate) return
+        val conflict = state.conflict ?: return
         viewModelScope.launch {
             val ing = conflict.existing.activeIngredient.ifBlank { conflict.existing.name }
             questionRepository.add(

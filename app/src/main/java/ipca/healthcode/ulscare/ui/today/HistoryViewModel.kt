@@ -13,10 +13,14 @@ import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.repositories.IntakeRepository
 import ipca.healthcode.ulscare.repositories.MedicationRepository
 import ipca.healthcode.ulscare.ui.components.MonthDaySummary
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -38,9 +42,11 @@ data class HistoryViewState(
     val weekDays : List<HistoryDayBadge> = emptyList(),
     val todayDoses : List<DoseOccurrence> = emptyList(),
     val prnMedications : List<Medication> = emptyList(),
+    val activeRegularMeds : List<Medication> = emptyList(),
     val monthIntakesByDate : Map<String, List<Intake>> = emptyMap(),
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val medicationRepository : MedicationRepository,
@@ -48,34 +54,44 @@ class HistoryViewModel @Inject constructor(
     private val clock : AppClock,
 ) : ViewModel() {
 
+    private val refreshTrigger = MutableStateFlow(0)
     private val _uiState = MutableStateFlow(HistoryViewState())
     val uiState : StateFlow<HistoryViewState> = _uiState
 
     init {
-        val thirtyFiveDaysAgo = clock.pastDates(35).lastOrNull() ?: clock.todayDate()
-        combine(
-            medicationRepository.observeAll(),
-            intakeRepository.observeTodayDoses(),
-            intakeRepository.observeFromDate(thirtyFiveDaysAgo),
-        ) { allMeds, todayDoses, recentIntakes ->
-            val now = clock.nowMillis()
-            val todayKey = clock.todayDate()
-            val monthFormat = SimpleDateFormat("MMMM yyyy", LOCALE_PT)
-            val monthLabel = monthFormat.format(Date(now)).replaceFirstChar { it.uppercase() }
+        val timeFlow = combine(clock.minuteTicks(), refreshTrigger) { _, _ -> clock.nowMillis() }
+        val activeDay = timeFlow.map { clock.dateKey(it) }.distinctUntilChanged()
 
-            val activeMeds = allMeds.filter { it.status == MedicationStatus.ATIVO }
-            val expectedPerDay = activeMeds.filter { !it.asNeeded }.sumOf { it.times.size }
-            val byDate = recentIntakes.groupBy { it.date }
-            val weekDays = buildCurrentWeek(now, todayKey, expectedPerDay, byDate)
+        activeDay.flatMapLatest { todayStr ->
+            val thirtyFiveDaysAgo = clock.pastDates(35).lastOrNull() ?: todayStr
+            combine(
+                medicationRepository.observeAll(),
+                intakeRepository.observeDosesForDate(todayStr),
+                intakeRepository.observeFromDate(thirtyFiveDaysAgo),
+                timeFlow,
+            ) { allMeds, todayDoses, recentIntakes, nowMillis ->
+                val monthFormat = SimpleDateFormat("MMMM yyyy", LOCALE_PT)
+                val monthLabel = monthFormat.format(Date(nowMillis)).replaceFirstChar { it.uppercase() }
 
-            _uiState.value = HistoryViewState(
-                monthLabel = monthLabel,
-                weekDays = weekDays,
-                todayDoses = todayDoses,
-                prnMedications = activeMeds.filter { it.asNeeded },
-                monthIntakesByDate = byDate,
-            )
+                val activeMeds = allMeds.filter { it.status == MedicationStatus.ATIVO }
+                val activeRegular = activeMeds.filter { !it.asNeeded }
+                val byDate = recentIntakes.groupBy { it.date }
+                val weekDays = buildCurrentWeek(nowMillis, todayStr, activeRegular, byDate)
+
+                _uiState.value = HistoryViewState(
+                    monthLabel = monthLabel,
+                    weekDays = weekDays,
+                    todayDoses = todayDoses,
+                    prnMedications = activeMeds.filter { it.asNeeded },
+                    activeRegularMeds = activeRegular,
+                    monthIntakesByDate = byDate,
+                )
+            }
         }.launchIn(viewModelScope)
+    }
+
+    fun refreshNow() {
+        refreshTrigger.value += 1
     }
 
     fun setDoseState(dose : DoseOccurrence, status : IntakeStatus?) {
@@ -103,29 +119,37 @@ class HistoryViewModel @Inject constructor(
         val leadingBlanks = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
         val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val fmt = SimpleDateFormat("yyyy-MM-dd", LOCALE_PT)
-        val totalExpected = state.todayDoses.size.coerceAtLeast(1)
+        val activeIds = state.activeRegularMeds.map { it.id }.toSet()
 
         val days = (1..maxDay).map { day ->
             cal.set(Calendar.DAY_OF_MONTH, day)
             val key = fmt.format(Date(cal.timeInMillis))
             val isToday = key == todayStr
             val isFuture = key > todayStr
-            val takenCount = state.monthIntakesByDate[key]?.count { it.status == IntakeStatus.TOMADA } ?: 0
+            val expected = expectedDosesOn(key, state.activeRegularMeds)
+            val takenCount = state.monthIntakesByDate[key]
+                ?.count { it.medicationId in activeIds && it.status == IntakeStatus.TOMADA }
+                ?: 0
             val ratio = when {
                 isFuture -> null
-                isToday -> takenCount.toFloat() / totalExpected
-                takenCount > 0 -> (takenCount.toFloat() / totalExpected).coerceAtMost(1f)
-                else -> 0f
+                expected == 0 && takenCount == 0 -> null
+                expected == 0 -> 1f
+                else -> (takenCount.toFloat() / expected).coerceIn(0f, 1f)
             }
             MonthDaySummary(dayOfMonth = day, ratio = ratio, isToday = isToday, isFuture = isFuture)
         }
         return leadingBlanks to days
     }
 
+    private fun expectedDosesOn(dateKey : String, activeRegular : List<Medication>) : Int =
+        activeRegular
+            .filter { med -> clock.dateKey(med.createdAt) <= dateKey }
+            .sumOf { it.times.size }
+
     private fun buildCurrentWeek(
         nowMillis : Long,
         todayKey : String,
-        expectedPerDay : Int,
+        activeRegular : List<Medication>,
         byDate : Map<String, List<Intake>>,
     ) : List<HistoryDayBadge> {
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -133,20 +157,24 @@ class HistoryViewModel @Inject constructor(
         cal.add(Calendar.DAY_OF_YEAR, -offsetToMonday)
         val dayFormat = SimpleDateFormat("EEE", LOCALE_PT)
         val keyFormat = SimpleDateFormat("yyyy-MM-dd", LOCALE_PT)
+        val activeIds = activeRegular.map { it.id }.toSet()
 
-        return (0 until 7).map { i ->
+        return (0 until 7).map {
             val dayDate = cal.time
             val key = keyFormat.format(dayDate)
             val name = dayFormat.format(dayDate).replace(".", "").take(3).replaceFirstChar { it.uppercase() }
             val num = cal.get(Calendar.DAY_OF_MONTH)
-            val done = byDate[key]?.count { it.status == IntakeStatus.TOMADA } ?: 0
+            val done = byDate[key]
+                ?.count { it.medicationId in activeIds && it.status == IntakeStatus.TOMADA }
+                ?: 0
+            val total = expectedDosesOn(key, activeRegular)
             cal.add(Calendar.DAY_OF_YEAR, 1)
             HistoryDayBadge(
                 dayName = name,
                 dayNum = num,
                 dateKey = key,
                 done = done,
-                total = expectedPerDay,
+                total = total,
                 isToday = key == todayKey,
                 isFuture = key > todayKey,
             )

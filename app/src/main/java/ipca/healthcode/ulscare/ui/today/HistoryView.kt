@@ -20,12 +20,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +76,14 @@ fun HistoryView(
     val colors = Uls.colors
     var monthOpen by rememberSaveable { mutableStateOf(false) }
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) viewModel.refreshNow()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Box(Modifier.fillMaxSize()) {
         FormScaffold(
@@ -103,7 +115,7 @@ fun HistoryView(
 
             SectionHeaderWithLink(title = "Tomas de hoje")
             Text(
-                "Toque no ✓ quando tomar. Fica guardado neste telemóvel, com quem registou.",
+                "Toque no visto quando tomar. Fica guardado neste telemóvel, com quem registou.",
                 style = Uls.type.foot,
                 color = colors.ink3
             )
@@ -306,7 +318,7 @@ private fun TriStateControl(
         TriSegment(
             selected = current == IntakeStatus.NAO_TOMADA,
             activeBg = colors.red,
-            activeTint = Color.White,
+            activeTint = colors.onAccent,
             label = "Não tomei",
             onClick = { onSelect(IntakeStatus.NAO_TOMADA) }
         ) { tint ->
@@ -324,7 +336,7 @@ private fun TriStateControl(
         TriSegment(
             selected = current == IntakeStatus.TOMADA,
             activeBg = colors.green,
-            activeTint = Color.White,
+            activeTint = colors.onAccent,
             label = "Tomei",
             onClick = { onSelect(IntakeStatus.TOMADA) }
         ) { tint ->

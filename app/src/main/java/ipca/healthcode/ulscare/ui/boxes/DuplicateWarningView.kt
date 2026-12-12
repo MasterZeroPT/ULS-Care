@@ -30,6 +30,7 @@ import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
+import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
@@ -128,26 +129,42 @@ fun DuplicateMedicationView(
         }
 
         Spacer(Modifier.height(16.dp))
-        PrimaryButton(
-            text = "Guardar dúvida para o enfermeiro ou médico",
-            icon = R.drawable.ph_question_fill,
-            onClick = { viewModel.saveQuestionForNurseOrDoctor(onGoQuestions) }
-        )
         if (uiState.hasPendingCandidate) {
+            PrimaryButton(
+                text = "Guardar dúvida para o enfermeiro ou médico",
+                icon = R.drawable.ph_question_fill,
+                onClick = { viewModel.saveQuestionForNurseOrDoctor(onGoQuestions) }
+            )
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
                 text = "Guardar na mesma",
                 onClick = { viewModel.saveAnyway(onGoBoxes) },
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(
+                text = "Cancelar",
+                onClick = { viewModel.cancel(onBack) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            NoticeBox(
+                text = "Modo comparativo: exemplo ilustrativo de caixas com o mesmo princípio ativo.",
+                isError = false
+            )
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = "Ver as minhas caixas",
+                icon = R.drawable.ph_package_fill,
+                onClick = { viewModel.cancel(onGoBoxes) }
+            )
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(
+                text = "Fechar",
+                onClick = { viewModel.cancel(onBack) },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        SecondaryButton(
-            text = if (uiState.hasPendingCandidate) "Cancelar" else "Ver as minhas caixas",
-            icon = if (uiState.hasPendingCandidate) null else R.drawable.ph_package_fill,
-            onClick = { viewModel.cancel(if (uiState.hasPendingCandidate) onBack else onGoBoxes) },
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 

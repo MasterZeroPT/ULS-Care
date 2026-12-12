@@ -195,7 +195,7 @@ private fun StockMedicationCard(
                         modifier = Modifier.size(18.dp).clip(CircleShape).background(statusColor),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(painterResource(statusIcon), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(painterResource(statusIcon), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(11.dp))
                     }
                     Text(daysLabel, style = Uls.type.sub, color = colors.ink)
                     Text("•", style = Uls.type.sub, color = colors.ink3)

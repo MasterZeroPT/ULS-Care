@@ -4,6 +4,7 @@ import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.repositories.MedicationRepository
 import ipca.healthcode.ulscare.repositories.PendingMedicationDraftStore
 import ipca.healthcode.ulscare.repositories.QuestionRepository
+import ipca.healthcode.ulscare.repositories.SaveMedicationOutcome
 import ipca.healthcode.ulscare.ui.boxes.AddEditMedicationViewModel
 import ipca.healthcode.ulscare.ui.boxes.DuplicateWarningViewModel
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,9 +73,71 @@ class BoxesViewModelsTest {
         assertNotNull(draftStore.conflict.value)
 
         val dupVm = DuplicateWarningViewModel(draftStore, medRepo, questionRepo)
+        assertTrue(dupVm.uiState.value.hasPendingCandidate)
         var wentQuestions = false
         dupVm.saveQuestionForNurseOrDoctor { wentQuestions = true }
         assertTrue(wentQuestions)
         assertEquals(1, questionRepo.observeAll().first().size)
+    }
+
+    @Test
+    fun modoCompararSemConflitoPendenteNaoGravaNaBaseDeDados() = runTest {
+        val medDao = FakeMedicationDao()
+        val questionDao = FakeQuestionDao()
+        val clock = FakeClock()
+        val sync = FakeReminderSync()
+        val medRepo = MedicationRepository(medDao, clock, sync)
+        val questionRepo = QuestionRepository(questionDao, clock)
+        val draftStore = PendingMedicationDraftStore()
+
+        val dupVm = DuplicateWarningViewModel(draftStore, medRepo, questionRepo)
+        assertFalse(dupVm.uiState.value.hasPendingCandidate)
+        assertNotNull(dupVm.uiState.value.conflict)
+
+        var savedCalled = false
+        var questionCalled = false
+        dupVm.saveAnyway { savedCalled = true }
+        dupVm.saveQuestionForNurseOrDoctor { questionCalled = true }
+
+        assertFalse(savedCalled)
+        assertFalse(questionCalled)
+        assertEquals(0, medDao.getAllOnce().size)
+        assertEquals(0, questionDao.getAllOnce().size)
+    }
+
+    @Test
+    fun addEditValidaCamposEEditarPropriaCaixaNaoDisparaDuplicacao() = runTest {
+        val medDao = FakeMedicationDao()
+        val clock = FakeClock()
+        val sync = FakeReminderSync()
+        val medRepo = MedicationRepository(medDao, clock, sync)
+        val draftStore = PendingMedicationDraftStore()
+
+        val vm = AddEditMedicationViewModel(medRepo, draftStore)
+        var saved = false
+        var duplicated = false
+        vm.save(onSaved = { saved = true }, onDuplicate = { duplicated = true })
+        assertFalse(saved)
+        assertFalse(duplicated)
+        assertNotNull(vm.uiState.value.error)
+
+        vm.updateName("Metformina 850 mg")
+        vm.updateActiveIngredient("Metformina")
+        vm.updateDose("1 comprimido ao pequeno-almoço")
+        vm.save(onSaved = { saved = true }, onDuplicate = { duplicated = true })
+        assertTrue(saved)
+        assertFalse(duplicated)
+
+        val stored = medDao.getAllOnce().single()
+        val editVm = AddEditMedicationViewModel(medRepo, draftStore)
+        editVm.loadIfEditing(stored.id)
+        editVm.updateDose("1 comprimido após o jantar")
+        var editedSaved = false
+        var editedDuplicated = false
+        editVm.save(onSaved = { editedSaved = true }, onDuplicate = { editedDuplicated = true })
+        assertTrue(editedSaved)
+        assertFalse(editedDuplicated)
+        assertEquals(1, medDao.getAllOnce().size)
+        assertEquals("1 comprimido após o jantar", medDao.getAllOnce().single().dose)
     }
 }
