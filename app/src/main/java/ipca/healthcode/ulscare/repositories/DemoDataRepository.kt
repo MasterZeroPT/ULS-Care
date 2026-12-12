@@ -51,6 +51,8 @@ class DemoDataRepository @Inject constructor(
         old.forEach { reminderSync.cancel(it) }
         clearTables()
         settingsRepository.clearSnoozes()
+        settingsRepository.setAllergiesNote("")
+        settingsRepository.setSupplementsNote("")
         settingsRepository.setDemoSeeded(true)
     }
 
@@ -76,6 +78,8 @@ class DemoDataRepository @Inject constructor(
             db.appointmentDao().upsertAll(Seed.appointments(now).map(AppointmentEntity::fromModel))
             db.checklistDao().upsertAll(Seed.checklistItems().map(ChecklistItemEntity::fromModel))
         }
+        settingsRepository.setAllergiesNote(Seed.DEMO_ALLERGIES)
+        settingsRepository.setSupplementsNote(Seed.demoSupplements.joinToString(", "))
         return meds
     }
 }

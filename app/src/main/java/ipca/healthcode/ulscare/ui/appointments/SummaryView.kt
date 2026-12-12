@@ -13,8 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -33,7 +39,9 @@ import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
+import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
@@ -48,6 +56,15 @@ fun SummaryView(
     val colors = Uls.colors
     val context = LocalContext.current
     val displayName = settings.name.ifBlank { "Utente" }
+    var editingNotes by rememberSaveable { mutableStateOf(false) }
+    var allergiesDraft by remember(uiState.allergiesInput) { mutableStateOf(uiState.allergiesInput) }
+    var supplementsDraft by remember(uiState.supplementsInput) { mutableStateOf(uiState.supplementsInput) }
+    LaunchedEffect(uiState.allergiesInput, uiState.supplementsInput) {
+        if (!editingNotes) {
+            allergiesDraft = uiState.allergiesInput
+            supplementsDraft = uiState.supplementsInput
+        }
+    }
 
     FormScaffold(title = "Resumo para a consulta", onBack = onBack) {
         Row(
@@ -122,7 +139,7 @@ fun SummaryView(
                         .joinToString(" · ")
                     SummaryKeyValueLine("Consulta", aptText)
                 }
-                SummaryKeyValueLine("Alergias", uiState.allergies)
+                SummaryKeyValueLine("Alergias", uiState.allergiesDisplay)
             }
 
             Spacer(Modifier.height(16.dp))
@@ -172,7 +189,11 @@ fun SummaryView(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                uiState.supplements.joinToString(", "),
+                text = if (uiState.supplementsDisplay.isEmpty()) {
+                    "Sem suplementos ou chás registados."
+                } else {
+                    uiState.supplementsDisplay.joinToString(", ")
+                },
                 style = Uls.type.sub,
                 color = colors.ink2
             )
@@ -234,6 +255,55 @@ fun SummaryView(
                 context.startActivity(Intent.createChooser(sendIntent, "Partilhar / Guardar resumo"))
             }
         )
+        Spacer(Modifier.height(10.dp))
+        if (!editingNotes) {
+            SecondaryButton(
+                text = "Editar alergias e suplementos",
+                onClick = { editingNotes = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            UlsCard(contentPadding = 16.dp) {
+                UlsTextField(
+                    label = "Alergias conhecidas (opcional)",
+                    value = allergiesDraft,
+                    onValueChange = { allergiesDraft = it },
+                    placeholder = "Ex.: Penicilina · Nenhuma conhecida"
+                )
+                Spacer(Modifier.height(12.dp))
+                UlsTextField(
+                    label = "Suplementos e chás (opcional)",
+                    value = supplementsDraft,
+                    onValueChange = { supplementsDraft = it },
+                    placeholder = "Separados por vírgula (ex.: Camomila)",
+                    imeAction = ImeAction.Done,
+                    onImeAction = {
+                        viewModel.saveClinicalNotes(allergiesDraft, supplementsDraft)
+                        editingNotes = false
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(
+                        text = "Cancelar",
+                        onClick = {
+                            allergiesDraft = uiState.allergiesInput
+                            supplementsDraft = uiState.supplementsInput
+                            editingNotes = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PrimaryButton(
+                        text = "Guardar",
+                        onClick = {
+                            viewModel.saveClinicalNotes(allergiesDraft, supplementsDraft)
+                            editingNotes = false
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -269,7 +339,7 @@ private fun buildSummaryPlainText(displayName : String, state : SummaryViewState
         val datePart = listOf(apt.dateText, apt.timeText).filter { it.isNotBlank() }.joinToString(" às ")
         appendLine("Consulta: ${listOf(apt.title, datePart).filter { it.isNotBlank() }.joinToString(" · ")}")
     }
-    appendLine("Alergias: ${state.allergies}")
+    appendLine("Alergias: ${state.allergiesDisplay}")
     appendLine()
     appendLine("Medicamentos em utilização habitual:")
     if (state.activeMedications.isEmpty()) {
@@ -281,7 +351,10 @@ private fun buildSummaryPlainText(displayName : String, state : SummaryViewState
     }
     appendLine()
     appendLine("Suplementos e chás:")
-    appendLine(state.supplements.joinToString(", "))
+    appendLine(
+        if (state.supplementsDisplay.isEmpty()) "Sem suplementos ou chás registados."
+        else state.supplementsDisplay.joinToString(", ")
+    )
     appendLine()
     appendLine("Dúvidas para esclarecer na consulta:")
     if (state.pendingQuestions.isEmpty()) {
@@ -296,7 +369,7 @@ private fun buildSummaryPlainText(displayName : String, state : SummaryViewState
 
 private fun buildSummarySpeech(displayName : String, state : SummaryViewState) : String = buildString {
     append("Resumo para a consulta de $displayName. ")
-    append("Alergias: ${state.allergies}. ")
+    append("Alergias: ${state.allergiesDisplay}. ")
     if (state.activeMedications.isNotEmpty()) {
         append("Medicamentos ativos: ")
         append(state.activeMedications.joinToString(". ") { "${medDisplayTitle(it)}, ${it.dose}" })

@@ -61,6 +61,7 @@ fun StockView(
 
     FormScaffold(title = "Quanto tenho em casa", onBack = onBack) {
         Text("Contagem feita por si", style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold), color = colors.ink2)
+        Spacer(Modifier.height(10.dp))
 
         if (uiState.items.isEmpty()) {
             Spacer(Modifier.height(16.dp))

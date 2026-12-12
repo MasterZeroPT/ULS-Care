@@ -68,7 +68,7 @@ fun GuidesView(
     ) {
         ScreenHeader(
             eyebrow = "Guias",
-            subtitle = "Escritos e validados pela equipa da ULS-BE",
+            subtitle = "ULS Barcelos/Esposende",
             initials = settings.initials,
             onSearch = onSearch,
             onProfile = onProfile,

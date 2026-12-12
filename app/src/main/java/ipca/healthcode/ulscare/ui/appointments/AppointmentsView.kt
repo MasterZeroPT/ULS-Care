@@ -78,7 +78,7 @@ fun AppointmentsView(
     ) {
         ScreenHeader(
             eyebrow = "Consultas",
-            subtitle = "Escritas por si ou pelo cuidador",
+            subtitle = nextAppointment?.let { "${it.dateText} · ${it.timeText}" } ?: "Agenda pessoal",
             initials = settings.initials,
             onSearch = onSearch,
             onProfile = onProfile,

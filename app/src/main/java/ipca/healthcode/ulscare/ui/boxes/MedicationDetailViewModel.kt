@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -49,7 +50,9 @@ class MedicationDetailViewModel @Inject constructor(
                     confirmFinish = confirm,
                 )
             }
-        }.launchIn(viewModelScope)
+        }
+            .onEach { _uiState.value = it }
+            .launchIn(viewModelScope)
     }
 
     fun load(medicationId : String) {

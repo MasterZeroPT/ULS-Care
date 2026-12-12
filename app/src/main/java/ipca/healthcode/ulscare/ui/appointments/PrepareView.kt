@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.database.Seed
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.CheckRow
 import ipca.healthcode.ulscare.ui.components.FormScaffold
@@ -78,7 +77,7 @@ fun PrepareView(
                 Triple(
                     "supplements",
                     "Suplementos, vitaminas e chás",
-                    "Ex.: ${Seed.demoSupplements.joinToString(", ")}."
+                    "Chás, plantas medicinais, vitaminas ou suplementos sem receita."
                 ),
                 Triple(
                     "docs",

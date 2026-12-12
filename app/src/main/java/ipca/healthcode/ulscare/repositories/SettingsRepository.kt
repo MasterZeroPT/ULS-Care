@@ -36,6 +36,8 @@ class SettingsRepository @Inject constructor(
         val PIN_WAIT_UNTIL = longPreferencesKey("pin_wait_until")
         val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
         val SNOOZED_DOSES = stringPreferencesKey("snoozed_doses")
+        val CLINICAL_ALLERGIES = stringPreferencesKey("clinical_allergies")
+        val CLINICAL_SUPPLEMENTS = stringPreferencesKey("clinical_supplements")
     }
 
     val settings : Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -137,6 +139,22 @@ class SettingsRepository @Inject constructor(
 
     val snoozedDoses : Flow<Map<String, Long>> = dataStore.data.map { prefs ->
         decodeSnoozes(prefs[Keys.SNOOZED_DOSES])
+    }
+
+    val allergiesNote : Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.CLINICAL_ALLERGIES] ?: ""
+    }
+
+    val supplementsNote : Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.CLINICAL_SUPPLEMENTS] ?: ""
+    }
+
+    suspend fun setAllergiesNote(text : String) {
+        dataStore.edit { it[Keys.CLINICAL_ALLERGIES] = text.trim() }
+    }
+
+    suspend fun setSupplementsNote(text : String) {
+        dataStore.edit { it[Keys.CLINICAL_SUPPLEMENTS] = text.trim() }
     }
 
     suspend fun isDemoSeeded() : Boolean =
