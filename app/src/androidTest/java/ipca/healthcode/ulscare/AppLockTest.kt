@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -50,6 +51,8 @@ class AppLockTest {
         waitForText("Quem vai usar a app?")
         compose.onNodeWithText("Adulto").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)").performScrollTo().performTextInput("Ana")
+        Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
         compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
         waitForText("Ana!")
 

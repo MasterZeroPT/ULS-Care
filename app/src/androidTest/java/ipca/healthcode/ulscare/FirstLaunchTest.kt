@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +42,9 @@ class FirstLaunchTest {
             compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)")
                 .performScrollTo()
                 .performTextInput(name)
+            // o teclado muda o tamanho do ecrã: fecha-o antes de tocar no botão
+            Espresso.closeSoftKeyboard()
+            compose.waitForIdle()
         }
         compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
     }
@@ -68,6 +72,20 @@ class FirstLaunchTest {
         compose.onNodeWithText("Consultas").assertIsDisplayed()
         compose.onNodeWithText("Guias").assertIsDisplayed()
         compose.onNodeWithText("Pergunte sobre os seus medicamentos").assertIsDisplayed()
+    }
+
+    @Test
+    fun voltarFechaOMenuMais() {
+        continueAs("Adulto", "Ricardo")
+        waitForText("Ricardo!")
+        compose.onNodeWithContentDescription("Adicionar").performClick()
+        waitForText("Fotografar caixa")
+        // o «voltar» do Android fecha só o menu: a app continua no Hoje
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText("Fotografar caixa")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText("Boa", substring = true).assertIsDisplayed()
     }
 
     @Test

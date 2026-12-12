@@ -1,5 +1,6 @@
 package ipca.healthcode.ulscare.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -221,6 +222,8 @@ fun PlusMenu(
     onDismiss : () -> Unit,
     onAction : (PlusAction) -> Unit,
 ) {
+    // o «voltar» do Android fecha o menu em vez de sair do ecrã
+    BackHandler(enabled = visible, onBack = onDismiss)
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
         Box(
             Modifier
