@@ -24,9 +24,10 @@ Adiada --> Notificada : decorrem 20 minutos
 Notificada --> PorRegistar : notificação ignorada
 Notificada --> Tomada : toca «Já tomei»\nna notificação
 
-PorRegistar --> Tomada : «Sim, já tomei»
-PorRegistar --> NaoTomada : «Ainda não»
-PorRegistar --> Duvida : «Tenho uma dúvida»\n/ addQuestion()
+PorRegistar --> Tomada : «Já tomei»
+PorRegistar --> NaoTomada : «Não tomei»
+PorRegistar --> Duvida : «Tenho uma dúvida»\n/ QuestionRepository.add()
+Tomada --> PorRegistar : «Desfazer»\n/ IntakeRepository.undo()
 
 Tomada --> [*]
 NaoTomada --> [*]

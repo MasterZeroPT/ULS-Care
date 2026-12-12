@@ -1,5 +1,8 @@
 package ipca.healthcode.ulscare
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -68,7 +71,9 @@ class FirstLaunchTest {
         continueAs("Adulto", "Ricardo")
         waitForText("Ricardo!")
         // «Hoje» aparece no cabeçalho e no separador da doca: verifica o separador
-        compose.onNode(hasText("Hoje") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(
+            hasText("Hoje") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        ).assertIsDisplayed()
         compose.onNodeWithText("Consultas").assertIsDisplayed()
         compose.onNodeWithText("Guias").assertIsDisplayed()
         compose.onNodeWithText("Pergunte sobre os seus medicamentos").assertIsDisplayed()

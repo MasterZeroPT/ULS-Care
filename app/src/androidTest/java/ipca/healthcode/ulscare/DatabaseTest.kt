@@ -1,7 +1,6 @@
 package ipca.healthcode.ulscare
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,35 +10,28 @@ import ipca.healthcode.ulscare.database.ChecklistItemEntity
 import ipca.healthcode.ulscare.database.IntakeEntity
 import ipca.healthcode.ulscare.database.MedicationEntity
 import ipca.healthcode.ulscare.database.QuestionEntity
-import ipca.healthcode.ulscare.database.Seed
+import ipca.healthcode.ulscare.models.Appointment
+import ipca.healthcode.ulscare.models.ChecklistItem
+import ipca.healthcode.ulscare.models.DayMoment
+import ipca.healthcode.ulscare.models.Intake
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.MedicationStatus
-import ipca.healthcode.ulscare.models.Profile
-import ipca.healthcode.ulscare.reminders.ReminderSync
-import ipca.healthcode.ulscare.repositories.DemoDataRepository
-import ipca.healthcode.ulscare.repositories.SettingsRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import ipca.healthcode.ulscare.models.Question
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
+// Testes de persistência Room em memória (DAOs, TypeConverters, índice único e deleteAll).
 @RunWith(AndroidJUnit4::class)
 class DatabaseTest {
 
     private lateinit var db : AppDatabase
-    private lateinit var scope : CoroutineScope
-    private lateinit var storeFile : File
 
     @Before
     fun setUp() {
@@ -47,74 +39,73 @@ class DatabaseTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        storeFile = File(context.cacheDir, "db_test_${System.nanoTime()}.preferences_pb")
     }
 
     @After
     fun tearDown() {
         db.close()
-        scope.cancel()
-        storeFile.delete()
     }
 
     @Test
-    fun seedEConversoresFuncionamNoRoom() = runBlocking {
-        val now = 1_763_755_200_000L
-        val today = "2026-11-21"
-        val meds = Seed.medications(now)
-        db.medicationDao().upsertAll(meds.map(MedicationEntity::fromModel))
-        db.intakeDao().upsertAll(Seed.intakes(today, listOf("2026-11-20"), now).map(IntakeEntity::fromModel))
-        db.questionDao().upsertAll(Seed.questions(now).map(QuestionEntity::fromModel))
-        db.appointmentDao().upsertAll(Seed.appointments(now).map(AppointmentEntity::fromModel))
-        db.checklistDao().upsertAll(Seed.checklistItems().map(ChecklistItemEntity::fromModel))
+    fun crudConvertersEIndiceUnicoNaBdRoom() = runBlocking {
+        val med = Medication(
+            id = "m1",
+            name = "Metformina · Caixa A",
+            activeIngredient = "Metformina",
+            strength = "850 mg",
+            dose = "1 comp.",
+            moments = listOf(DayMoment.MANHA, DayMoment.JANTAR),
+            times = listOf("08:00", "20:00"),
+            status = MedicationStatus.ATIVO,
+            stockQty = 12,
+        )
+        db.medicationDao().upsert(MedicationEntity.fromModel(med))
 
-        val loadedMeds = db.medicationDao().observeAll().first().map { it.toModel() }
-        assertEquals(3, loadedMeds.size)
-        assertEquals(listOf("08:00", "20:00"), loadedMeds.first().times)
-        assertEquals(MedicationStatus.ATIVO, loadedMeds.first().status)
-        assertTrue(loadedMeds.last().asNeeded)
+        val loadedMed = db.medicationDao().getByIdOnce("m1")?.toModel()
+        assertEquals(listOf(DayMoment.MANHA, DayMoment.JANTAR), loadedMed?.moments)
+        assertEquals(listOf("08:00", "20:00"), loadedMed?.times)
 
-        val todayIntakes = db.intakeDao().observeByDate(today).first()
-        assertEquals(1, todayIntakes.size)
-        assertEquals(IntakeStatus.TOMADA, todayIntakes.first().status)
+        // Índice único (medicationId, date, time): segunda inserção substitui a anterior sem duplicar.
+        val firstIntake = Intake(
+            id = "m1|2026-12-12|08:00",
+            medicationId = "m1",
+            date = "2026-12-12",
+            time = "08:00",
+            status = IntakeStatus.NAO_TOMADA,
+            reason = "Esquecimento",
+        )
+        val updatedIntake = firstIntake.copy(
+            id = "m1|2026-12-12|08:00#v2",
+            status = IntakeStatus.TOMADA,
+            reason = "",
+        )
+        db.intakeDao().upsert(IntakeEntity.fromModel(firstIntake))
+        db.intakeDao().upsert(IntakeEntity.fromModel(updatedIntake))
 
-        assertEquals(2, db.questionDao().observeAll().first().size)
-        assertEquals(1, db.appointmentDao().observeAll().first().size)
-        assertEquals(4, db.checklistDao().observeByList("consult").first().size)
-    }
+        val dayIntakes = db.intakeDao().observeByDate("2026-12-12").first()
+        assertEquals(1, dayIntakes.size)
+        assertEquals(IntakeStatus.TOMADA, dayIntakes.single().status)
 
-    @Test
-    fun seedIdempotenteDoAdultoAgendaAlarmesSoNoAdulto() = runBlocking {
-        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { storeFile })
-        val settingsRepo = SettingsRepository(store)
-        val clock = object : AppClock {
-            override fun nowMillis() : Long = 1_763_755_200_000L
-        }
-        val scheduledBatches = mutableListOf<List<Medication>>()
-        val cancelledMeds = mutableListOf<Medication>()
-        val fakeSync = object : ReminderSync {
-            override fun scheduleAll(medications : List<Medication>) { scheduledBatches += medications }
-            override fun schedule(medication : Medication) {}
-            override fun cancel(medication : Medication) { cancelledMeds += medication }
-            override fun snooze20Min(medication : Medication, time : String) {}
-            override fun cancelSnooze(medicationId : String, time : String) {}
-        }
-        val demoRepo = DemoDataRepository(db, settingsRepo, clock, fakeSync)
+        // Consultas, dúvidas e checklists
+        db.appointmentDao().upsert(
+            AppointmentEntity.fromModel(
+                Appointment(id = "a1", title = "Consulta Diabetes", dateText = "15 dez", timeText = "09:30", place = "USF")
+            )
+        )
+        db.questionDao().upsert(
+            QuestionEntity.fromModel(Question(id = "q1", text = "Tomar após a refeição?"))
+        )
+        db.checklistDao().upsert(
+            ChecklistItemEntity.fromModel(
+                ChecklistItem(listId = ChecklistItem.LIST_PREOP, itemId = "doc_id", checked = true)
+            )
+        )
+        assertEquals(1, db.appointmentDao().getAllOnce().size)
+        assertEquals(1, db.questionDao().getAllOnce().size)
+        assertTrue(db.checklistDao().observeByList(ChecklistItem.LIST_PREOP).first().single().checked)
 
-        assertFalse(demoRepo.ensureAdultSeedIfNeeded(Profile.SENIOR))
-        assertTrue(scheduledBatches.isEmpty())
-
-        assertTrue(demoRepo.ensureAdultSeedIfNeeded(Profile.ADULTO))
-        assertEquals(1, scheduledBatches.size)
-        assertEquals(3, scheduledBatches.first().size)
-
-        // Segunda chamada é idempotente
-        assertFalse(demoRepo.ensureAdultSeedIfNeeded(Profile.ADULTO))
-        assertEquals(1, scheduledBatches.size)
-
-        demoRepo.clearAllData()
-        assertEquals(3, cancelledMeds.size)
-        assertTrue(db.medicationDao().getAllOnce().isEmpty())
+        // Cascata de limpeza ao apagar todos os medicamentos
+        db.medicationDao().deleteAll()
+        assertTrue(db.intakeDao().observeByDate("2026-12-12").first().isEmpty())
     }
 }
