@@ -4,6 +4,8 @@ import ipca.healthcode.ulscare.database.IntakeDao
 import ipca.healthcode.ulscare.database.IntakeEntity
 import ipca.healthcode.ulscare.database.MedicationDao
 import ipca.healthcode.ulscare.database.MedicationEntity
+import ipca.healthcode.ulscare.database.QuestionDao
+import ipca.healthcode.ulscare.database.QuestionEntity
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.reminders.ReminderSync
@@ -82,6 +84,34 @@ class FakeIntakeDao : IntakeDao {
         state.value = state.value.filterNot {
             it.medicationId == medicationId && it.date == date && it.time == time
         }
+    }
+
+    override suspend fun deleteAll() {
+        state.value = emptyList()
+    }
+}
+
+class FakeQuestionDao : QuestionDao {
+    private val state = MutableStateFlow<List<QuestionEntity>>(emptyList())
+
+    override fun observeAll() : Flow<List<QuestionEntity>> = state
+
+    override suspend fun getAllOnce() : List<QuestionEntity> = state.value
+
+    override suspend fun upsert(entity : QuestionEntity) {
+        state.value = state.value.filterNot { it.id == entity.id } + entity
+    }
+
+    override suspend fun upsertAll(entities : List<QuestionEntity>) {
+        entities.forEach { upsert(it) }
+    }
+
+    override suspend fun setDone(id : String, done : Boolean) {
+        state.value = state.value.map { if (it.id == id) it.copy(done = done) else it }
+    }
+
+    override suspend fun deleteById(id : String) {
+        state.value = state.value.filterNot { it.id == id }
     }
 
     override suspend fun deleteAll() {
