@@ -20,9 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.BuildConfig
 import ipca.healthcode.ulscare.R
@@ -30,6 +32,7 @@ import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.ui.components.FormScaffold
+import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.RowDivider
@@ -55,23 +58,31 @@ fun SettingsView(
     // o nome é editado aqui e só se grava ao sair do campo / fechar
     var name by remember(settings.name) { mutableStateOf(settings.name) }
 
-    FormScaffold(title = "Definições", onBack = {
+    val close = {
         viewModel.setName(name)
         onClose()
-    }, isSheet = true) {
+    }
+    FormScaffold(title = "Definições", onBack = close, isSheet = true, actions = {
+        // ✓ do mockup: grava e fecha (o ✕ também grava, nada se perde)
+        GlassIconButton(icon = R.drawable.ph_check_bold, contentDescription = "Concluído", onClick = close, size = 44.dp)
+    }) {
         // cabeçalho do perfil (sem idade nem n.º de utente: não os pedimos)
         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(84.dp)
+                    .size(78.dp)
                     .clip(CircleShape)
-                    .background(colors.blue.copy(alpha = 0.14f)),
+                    .background(colors.blue.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(settings.initials.ifEmpty { "?" }, style = Uls.type.title, color = colors.blue)
+                Text(
+                    settings.initials.ifEmpty { "?" },
+                    style = Uls.type.largeTitle.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium),
+                    color = colors.blue
+                )
             }
             Spacer(Modifier.height(12.dp))
-            Text(settings.name.ifBlank { "Sem nome" }, style = Uls.type.title, color = colors.ink)
+            Text(settings.name.ifBlank { "Sem nome" }, style = Uls.type.largeTitle, color = colors.ink)
             Text(
                 "${settings.profile.label} · " + (uiState.accountEmail ?: "só neste telemóvel"),
                 style = Uls.type.sub,
@@ -103,10 +114,10 @@ fun SettingsView(
             onImeAction = { viewModel.setName(name) }
         )
 
-        SectionHeader("Leitura")
+        SectionHeader("Leitura e desempenho")
         GroupedList {
             ToggleRow(
-                title = "Letra maior (A+)",
+                title = "Letra maior",
                 subtitle = "Aumenta o texto em toda a aplicação",
                 checked = settings.largeText,
                 onCheckedChange = viewModel::setLargeText
@@ -114,9 +125,16 @@ fun SettingsView(
             RowDivider()
             ToggleRow(
                 title = "Ler em voz alta",
-                subtitle = "Voz em português para ouvir cada ecrã",
+                subtitle = "Voz em português para ouvir qualquer ecrã",
                 checked = settings.readAloud,
                 onCheckedChange = viewModel::setReadAloud
+            )
+            RowDivider()
+            ToggleRow(
+                title = "Reduzir transparências",
+                subtitle = "Desativa o blur para telemóveis mais antigos ou maior contraste",
+                checked = settings.reduceTransparency,
+                onCheckedChange = viewModel::setReduceTransparency
             )
         }
 
@@ -127,53 +145,46 @@ fun SettingsView(
             label = { it.label },
             onSelect = viewModel::setThemeMode
         )
-        Spacer(Modifier.height(12.dp))
-        GroupedList {
-            ToggleRow(
-                title = "Reduzir transparências",
-                subtitle = "Sem vidro nem desfoque. Ajuda em telemóveis mais lentos.",
-                checked = settings.reduceTransparency,
-                onCheckedChange = viewModel::setReduceTransparency
-            )
-        }
 
-        SectionHeader("Segurança")
+        SectionHeader("Geral")
         GroupedList {
             // ligar pede logo um PIN novo; desligar apaga o PIN
             ToggleRow(
-                title = "Bloquear a app",
-                subtitle = "Pede a impressão digital ou um PIN de 4 algarismos ao abrir",
+                title = "Entrada rápida",
+                subtitle = "Impressão digital ou PIN de 4 algarismos ao abrir",
                 checked = settings.appLock,
-                onCheckedChange = { on -> if (on) onSetPin() else viewModel.disableLock() }
+                onCheckedChange = { on -> if (on) onSetPin() else viewModel.disableLock() },
+                leading = { SettingsIcon(R.drawable.ph_fingerprint_simple_fill, Color(0xFF34C46A)) }
             )
             if (settings.appLock) {
-                RowDivider()
-                ListRow(title = "Mudar PIN", onClick = onSetPin)
+                RowDivider(startIndent = 62.dp)
+                ListRow(
+                    title = "Mudar PIN",
+                    leading = { SettingsIcon(R.drawable.ph_lock_fill, Color(0xFF8E8E93)) },
+                    onClick = onSetPin
+                )
             }
-        }
-
-        SectionHeader("Conta e partilha")
-        GroupedList {
+            RowDivider(startIndent = 62.dp)
             if (uiState.accountEmail == null) {
                 ListRow(
                     title = "Criar conta",
                     subtitle = "Só para partilhar com um cuidador",
-                    leading = { SettingsIcon(R.drawable.ph_users_fill, Color(0xFF3B82F6)) },
+                    leading = { SettingsIcon(R.drawable.ph_users_fill, Color(0xFF3F7CF4)) },
                     onClick = onRegister
                 )
-                RowDivider(startIndent = 66.dp)
+                RowDivider(startIndent = 62.dp)
                 ListRow(
                     title = "Entrar",
-                    leading = { SettingsIcon(R.drawable.ph_lock_fill, Color(0xFF14A38B)) },
+                    leading = { SettingsIcon(R.drawable.ph_user_fill, Color(0xFF2FB8A0)) },
                     onClick = onLogin
                 )
             } else {
                 ListRow(
                     title = "Conta",
                     value = uiState.accountEmail,
-                    leading = { SettingsIcon(R.drawable.ph_user_fill, Color(0xFF14A38B)) }
+                    leading = { SettingsIcon(R.drawable.ph_user_fill, Color(0xFF2FB8A0)) }
                 )
-                RowDivider(startIndent = 66.dp)
+                RowDivider(startIndent = 62.dp)
                 ListRow(
                     title = "Terminar sessão",
                     subtitle = "Os dados deste telemóvel ficam guardados",
@@ -188,7 +199,7 @@ fun SettingsView(
         GroupedList {
             ListRow(
                 title = "Ouvir este ecrã",
-                leading = { SettingsIcon(R.drawable.ph_speaker_high_fill, Color(0xFFF59E0B)) },
+                leading = { SettingsIcon(R.drawable.ph_speaker_high_fill, Color(0xFFFF8A3D)) },
                 onClick = {
                     Speaker.speak(
                         "Definições. Perfil ${settings.profile.label}. Pode mudar a letra, a voz, o tema " +

@@ -6,19 +6,19 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 // Estado de toda a app: perfil, tema e letra. É null até o DataStore ser lido,
 // para a app não abrir no ecrã errado.
 @HiltViewModel
 class AppViewModel @Inject constructor(
-    settingsRepository : SettingsRepository
+    private val settingsRepository : SettingsRepository
 ) : ViewModel() {
 
     val settings : StateFlow<UserSettings?> = settingsRepository.settings
@@ -34,6 +34,11 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch {
             _locked.value = settingsRepository.settings.first().appLock
         }
+    }
+
+    // «A+ Letra maior» do início do Sénior
+    fun setLargeText(value : Boolean) {
+        viewModelScope.launch { settingsRepository.setLargeText(value) }
     }
 
     fun unlock() {

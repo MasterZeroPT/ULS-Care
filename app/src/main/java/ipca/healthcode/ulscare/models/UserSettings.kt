@@ -26,7 +26,7 @@ data class UserSettings(
             .take(2)
             .joinToString("") { it.first().uppercase() }
 
-    // Sénior ×1,18 e «A+» mais 14 %, como no mockup.
+    // Sénior ×1,38 (24 → 33 no título) e «A+» mais 14 %, como no mockup.
     val textScale : Float
         get() = profile.scale * (if (largeText) 1.14f else 1f)
 }

@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -233,5 +236,38 @@ fun <T> SegmentedPicker(
                 )
             }
         }
+    }
+}
+
+// Cápsula de vidro de 44 dp com ícone ou prefixo («Ouvir», «A+ Letra maior» no Sénior).
+@Composable
+fun GlassPill(
+    text : String,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+    @DrawableRes icon : Int? = null,
+    prefix : String? = null,
+    selected : Boolean = false,
+) {
+    val colors = Uls.colors
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .glass(Capsule, strong = true)
+            .clip(Capsule)
+            .then(if (selected) Modifier.background(colors.accentTint) else Modifier)
+            .pressable(onClick = onClick, pressedScale = 0.95f)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+        }
+        if (prefix != null) {
+            Text(prefix, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+        }
+        Text(text, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
     }
 }

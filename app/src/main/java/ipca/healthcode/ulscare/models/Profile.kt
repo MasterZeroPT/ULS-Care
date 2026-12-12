@@ -10,11 +10,12 @@ enum class Profile(
     val description : String,
     val scale : Float,
     val hasDockQuestion : Boolean,
+    val hasPlus : Boolean,
 ) {
-    SENIOR("Sénior", "Letra grande e um passo de cada vez", 1.18f, true),
-    ADULTO("Adulto", "Tudo à mão, sem passos a mais", 1f, true),
-    CUIDADOR("Cuidador", "Acompanhar quem cuida de si", 1f, true),
-    CRIANCA("Criança", "Missões e medalhas, com um adulto", 1f, false);
+    SENIOR("Sénior", "Letra grande e um passo de cada vez", 1.38f, true, false),
+    ADULTO("Adulto", "Tudo à mão, sem passos a mais", 1f, true, true),
+    CUIDADOR("Cuidador", "Acompanhar quem cuida de si", 1f, false, true),
+    CRIANCA("Criança", "Missões e medalhas, com um adulto", 1f, false, false);
 
     val tabs : List<Tab>
         get() = when (this) {
@@ -39,7 +40,7 @@ enum class Tab(val route : String, val label : String, @DrawableRes val icon : I
     GUIDES("guides", "Guias", R.drawable.ph_book_open_text_fill),
     SENIOR_HOME("senior_home", "Início", R.drawable.ph_house_fill),
     HELP("help", "Ajuda", R.drawable.ph_phone_fill),
-    CARE_PANEL("care_panel", "Painel", R.drawable.ph_users_fill),
+    CARE_PANEL("care_panel", "Painel", R.drawable.ph_house_fill),
     CARE_MEDS("care_meds", "Medicação", R.drawable.ph_pill_fill),
     CARE_INVITE("care_invite", "Convidar", R.drawable.ph_qr_code_fill),
     CARE_PERMISSIONS("care_permissions", "Permissões", R.drawable.ph_shield_check_fill),

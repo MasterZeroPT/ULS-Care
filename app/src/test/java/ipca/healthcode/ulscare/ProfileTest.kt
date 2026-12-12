@@ -25,6 +25,8 @@ class ProfileTest {
     fun criancaNaoTemCampoDePerguntaNemIa() {
         assertFalse(Profile.CRIANCA.hasDockQuestion)
         assertTrue(Profile.ADULTO.hasDockQuestion)
+        assertFalse(Profile.CUIDADOR.hasDockQuestion)
+        assertFalse(Profile.SENIOR.hasPlus)
     }
 
     @Test
@@ -37,9 +39,9 @@ class ProfileTest {
     @Test
     fun letraDoSeniorEAMais() {
         assertEquals(1f, UserSettings(profile = Profile.ADULTO).textScale, 0.001f)
-        assertEquals(1.18f, UserSettings(profile = Profile.SENIOR).textScale, 0.001f)
+        assertEquals(1.38f, UserSettings(profile = Profile.SENIOR).textScale, 0.001f)
         assertEquals(1.14f, UserSettings(profile = Profile.ADULTO, largeText = true).textScale, 0.001f)
-        assertEquals(1.18f * 1.14f, UserSettings(profile = Profile.SENIOR, largeText = true).textScale, 0.001f)
+        assertEquals(1.38f * 1.14f, UserSettings(profile = Profile.SENIOR, largeText = true).textScale, 0.001f)
     }
 
     @Test

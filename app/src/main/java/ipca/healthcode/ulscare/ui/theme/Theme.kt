@@ -25,7 +25,9 @@ data class UlsMetrics(
     val profile : Profile = Profile.ADULTO,
     val scale : Float = 1f,
     val controlHeight : Dp = 56.dp,
-    val screenPadding : Dp = 20.dp,
+    val screenPadding : Dp = 16.dp,
+    // escala de letra do próprio telemóvel (sem o Sénior nem «A+»)
+    val baseFontScale : Float = 1f,
     // vidro com desfoque (Android 12+). Desliga-se com «Reduzir transparências».
     val glassBlur : Boolean = true,
 )
@@ -63,7 +65,8 @@ fun ULSCareTheme(
         profile = settings.profile,
         scale = settings.textScale,
         controlHeight = if (settings.profile == Profile.SENIOR) 64.dp else 56.dp,
-        screenPadding = 20.dp,
+        screenPadding = 16.dp,
+        baseFontScale = LocalDensity.current.fontScale,
         glassBlur = !settings.reduceTransparency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     )
 
@@ -97,4 +100,12 @@ fun ULSCareTheme(
     ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
+}
+
+// A doca e o cabeçalho têm o mesmo tamanho em todos os perfis, como no mockup:
+// só o conteúdo do ecrã cresce no Sénior e com «A+».
+@Composable
+fun FixedTextSize(content : @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, Uls.metrics.baseFontScale), content = content)
 }

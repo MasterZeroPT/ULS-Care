@@ -1,7 +1,9 @@
 package ipca.healthcode.ulscare.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -14,14 +16,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.greeting
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.toHeaderDate
 import ipca.healthcode.ulscare.ui.components.EmptyState
+import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.LargeTitle
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import java.util.Date
@@ -35,12 +41,14 @@ fun TabView(
     bottomPadding : Dp,
     onSearch : () -> Unit = {},
     onProfile : () -> Unit = {},
+    onLargeText : (Boolean) -> Unit = {},
 ) {
     val content = tabContent(tab, settings)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Uls.colors.bg)
+            .profileWash()
             .verticalScroll(rememberScrollState())
     ) {
         ScreenHeader(
@@ -51,6 +59,29 @@ fun TabView(
             onProfile = onProfile
         )
         LargeTitle(content.title)
+        if (tab == Tab.SENIOR_HOME) {
+            // atalhos do Sénior por baixo da saudação (como no mockup)
+            FixedTextSize {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = Uls.metrics.screenPadding + 4.dp)
+                        .padding(top = 0.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GlassPill(
+                        text = "Ouvir",
+                        icon = R.drawable.ph_speaker_high_fill,
+                        onClick = { Speaker.speak("${content.title} ${content.emptyTitle}. ${content.emptyText}") }
+                    )
+                    GlassPill(
+                        text = "Letra maior",
+                        prefix = "A+",
+                        selected = settings.largeText,
+                        onClick = { onLargeText(!settings.largeText) }
+                    )
+                }
+            }
+        }
         EmptyState(
             icon = content.icon,
             title = content.emptyTitle,
@@ -78,7 +109,7 @@ private fun tabContent(tab : Tab, settings : UserSettings) : TabContent {
             "Peça a um familiar para juntar as suas caixas. Depois aparece aqui uma toma de cada vez.")
         Tab.HELP -> TabContent("Ajuda", R.drawable.ph_phone_fill, "Contactos de ajuda",
             "SNS 24 e 112 num só toque. Em emergência, ligue sempre diretamente.")
-        Tab.CARE_PANEL -> TabContent(hello, R.drawable.ph_users_fill, "Ainda não acompanha ninguém",
+        Tab.CARE_PANEL -> TabContent(if (settings.name.isBlank()) "Olá!" else "Olá, ${settings.name}!", R.drawable.ph_users_fill, "Ainda não acompanha ninguém",
             "A pessoa de quem cuida mostra-lhe um código QR ou um PIN de 6 dígitos.")
         Tab.CARE_MEDS -> TabContent("Medicação", R.drawable.ph_pill_fill, "Sem medicação partilhada",
             "Vê aqui as caixas e as tomas de quem acompanha, se tiver autorização.")

@@ -36,8 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -45,22 +49,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
-import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import ipca.healthcode.ulscare.ui.lock.LockView
-import ipca.healthcode.ulscare.ui.lock.PinSetupView
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.AppViewModel
 import ipca.healthcode.ulscare.ui.components.Dock
-import ipca.healthcode.ulscare.ui.components.LocalBackdrop
+import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
-import ipca.healthcode.ulscare.ui.components.backdropSource
-import ipca.healthcode.ulscare.ui.components.rememberBackdrop
 import ipca.healthcode.ulscare.ui.home.TabView
+import ipca.healthcode.ulscare.ui.lock.LockView
+import ipca.healthcode.ulscare.ui.lock.PinSetupView
 import ipca.healthcode.ulscare.ui.login.LoginView
 import ipca.healthcode.ulscare.ui.login.RecoverView
 import ipca.healthcode.ulscare.ui.login.RegisterView
@@ -103,7 +103,8 @@ class MainActivity : FragmentActivity() {
                         // por baixo do bloqueio a app fica escondida também para o TalkBack
                         ULSCareApp(
                             current,
-                            modifier = if (locked == true) Modifier.clearAndSetSemantics {} else Modifier
+                            modifier = if (locked == true) Modifier.clearAndSetSemantics {} else Modifier,
+                            onLargeText = appViewModel::setLargeText
                         )
                         AnimatedVisibility(visible = locked == true, enter = fadeIn(), exit = fadeOut(tween(250))) {
                             LockView(name = current.name, onUnlocked = appViewModel::unlock)
@@ -116,7 +117,11 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-fun ULSCareApp(settings : UserSettings, modifier : Modifier = Modifier) {
+fun ULSCareApp(
+    settings : UserSettings,
+    modifier : Modifier = Modifier,
+    onLargeText : (Boolean) -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
@@ -124,18 +129,18 @@ fun ULSCareApp(settings : UserSettings, modifier : Modifier = Modifier) {
     val isBaseScreen = currentTab != null && currentTab in settings.profile.tabs
     var plusOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val backdrop = rememberBackdrop()
+    val hazeState = rememberHazeState()
 
     // destino inicial: o primeiro arranque pede o perfil; depois abre logo no início do perfil
     val startDestination = remember {
         if (settings.onboardingDone) settings.profile.homeRoute else Screen.Welcome.route
     }
-    val dockHeight = (if (settings.profile.hasDockQuestion) 160.dp else 96.dp) +
+    val dockHeight = (if (settings.profile.hasDockQuestion) 150.dp else 94.dp) +
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier.fillMaxSize().background(Uls.colors.bg)) {
         // tudo o que fica por trás do vidro da doca
-        Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
+        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
@@ -194,14 +199,15 @@ fun ULSCareApp(settings : UserSettings, modifier : Modifier = Modifier) {
                             settings = settings,
                             bottomPadding = dockHeight,
                             onSearch = { Toast.makeText(context, "A pesquisa chega na próxima fase.", Toast.LENGTH_SHORT).show() },
-                            onProfile = { navController.navigate(Screen.Settings.route) }
+                            onProfile = { navController.navigate(Screen.Settings.route) },
+                            onLargeText = onLargeText
                         )
                     }
                 }
             }
         }
 
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalHazeState provides hazeState) {
             AnimatedVisibility(
                 visible = isBaseScreen,
                 enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 400f)) { it } + fadeIn(),
@@ -213,9 +219,10 @@ fun ULSCareApp(settings : UserSettings, modifier : Modifier = Modifier) {
                     current = currentTab,
                     onTab = { tab -> navController.goToTab(tab, settings.profile) },
                     showQuestion = settings.profile.hasDockQuestion,
-                    questionHint = if (settings.profile == Profile.SENIOR) "Fazer uma pergunta" else "Pergunte sobre os seus medicamentos",
+                    questionHint = if (settings.profile == Profile.SENIOR) "Fale comigo, eu ouço" else "Pergunte sobre os seus medicamentos",
                     onQuestion = { Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show() },
-                    showPlus = settings.profile != Profile.CRIANCA,
+                    showPlus = settings.profile.hasPlus,
+                    showMic = settings.profile == Profile.SENIOR,
                     onPlus = { plusOpen = true }
                 )
             }

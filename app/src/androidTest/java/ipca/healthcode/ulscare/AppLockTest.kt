@@ -55,8 +55,8 @@ class AppLockTest {
 
         // o bloqueio vem desligado
         compose.onNodeWithContentDescription("Definições e perfil").performClick()
-        waitForText("Bloquear a app")
-        compose.onNodeWithText("Bloquear a app").performScrollTo().assertIsOff().performClick()
+        waitForText("Entrada rápida")
+        compose.onNodeWithText("Entrada rápida").performScrollTo().assertIsOff().performClick()
 
         // PIN fácil é recusado; depois escreve-se duas vezes
         waitForText("Crie um PIN de 4 algarismos")

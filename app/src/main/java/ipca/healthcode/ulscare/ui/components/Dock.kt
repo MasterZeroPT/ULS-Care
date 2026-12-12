@@ -45,15 +45,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.models.Tab
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
 // Doca do mockup: campo «Pergunte sobre os seus medicamentos» com a bolinha,
 // separadores em vidro e botão «+». A pílula do separador ativo desliza com mola.
+// Medidas do mockup: campo 48 dp, separadores 62 dp, «+» 62 dp, 8 dp entre peças.
 @Composable
 fun Dock(
     tabs : List<Tab>,
@@ -65,21 +69,22 @@ fun Dock(
     showPlus : Boolean,
     onPlus : () -> Unit,
     modifier : Modifier = Modifier,
-) {
+    showMic : Boolean = false,
+) = FixedTextSize {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 16.dp)
             .padding(bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showQuestion) {
-            QuestionField(hint = questionHint, onClick = onQuestion)
+            QuestionField(hint = questionHint, showMic = showMic, onClick = onQuestion)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TabBar(tabs = tabs, current = current, onTab = onTab, modifier = Modifier.weight(1f))
             if (showPlus) {
@@ -87,7 +92,7 @@ fun Dock(
                     icon = R.drawable.ph_plus_bold,
                     contentDescription = "Adicionar",
                     onClick = onPlus,
-                    size = 64.dp,
+                    size = 62.dp,
                     iconSize = 26.dp
                 )
             }
@@ -96,27 +101,38 @@ fun Dock(
 }
 
 @Composable
-private fun QuestionField(hint : String, onClick : () -> Unit) {
+private fun QuestionField(hint : String, showMic : Boolean, onClick : () -> Unit) {
+    val colors = Uls.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(48.dp)
             .glass(Capsule)
             .clip(Capsule)
             .pressable(onClick = onClick, pressedScale = 0.985f)
-            .padding(start = 8.dp, end = 18.dp)
+            .padding(horizontal = 6.dp)
             .semantics { contentDescription = hint },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Mascot(size = 38.dp)
-        Spacer(Modifier.width(12.dp))
+        Mascot(size = 34.dp)
+        Spacer(Modifier.width(10.dp))
         Text(
             hint,
-            style = Uls.type.body,
-            color = Uls.colors.ink3,
+            style = Uls.type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+            color = if (colors.isDark) colors.ink2 else Color(0xFF8A8B90),
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
+        if (showMic) {
+            // Sénior: microfone verde à direita («Fale comigo, eu ouço»)
+            Box(
+                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.accent),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(painterResource(R.drawable.ph_microphone_fill), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -130,7 +146,7 @@ private fun TabBar(
     val colors = Uls.colors
     BoxWithConstraints(
         modifier = modifier
-            .height(64.dp)
+            .height(62.dp)
             .glass(Capsule)
             .padding(4.dp)
     ) {
@@ -148,7 +164,7 @@ private fun TabBar(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .clip(Capsule)
-                    .background(if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color(0x29788087))
+                    .background(if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color(0x2476768C))
             )
         }
         Row(Modifier.fillMaxSize()) {
@@ -170,7 +186,7 @@ private fun TabBar(
                         tint = if (isSelected) colors.ink else colors.ink.copy(alpha = 0.78f),
                         modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         tab.label,
                         style = Uls.type.tab,
@@ -234,10 +250,10 @@ fun PlusMenu(
             Column(
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(14.dp)
+                    .padding(16.dp)
                     .padding(bottom = 8.dp)
                     .fillMaxWidth()
-                    .glass(UlsShapes.sheet, strong = true)
+                    .glass(UlsShapes.sheet, strong = true, corner = 32.dp)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
