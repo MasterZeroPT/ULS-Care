@@ -44,10 +44,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -55,18 +57,37 @@ import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.AppViewModel
+import ipca.healthcode.ulscare.ui.appointments.AppointmentEditView
+import ipca.healthcode.ulscare.ui.appointments.AppointmentsView
+import ipca.healthcode.ulscare.ui.appointments.FallsView
+import ipca.healthcode.ulscare.ui.appointments.PlacesView
+import ipca.healthcode.ulscare.ui.appointments.PrepareView
+import ipca.healthcode.ulscare.ui.appointments.QuestionsView
+import ipca.healthcode.ulscare.ui.appointments.SummaryView
+import ipca.healthcode.ulscare.ui.appointments.SurgeryView
+import ipca.healthcode.ulscare.ui.boxes.AddEditMedicationView
+import ipca.healthcode.ulscare.ui.boxes.BoxesView
+import ipca.healthcode.ulscare.ui.boxes.DuplicateMedicationView
+import ipca.healthcode.ulscare.ui.boxes.MedicationDetailView
+import ipca.healthcode.ulscare.ui.boxes.StockView
 import ipca.healthcode.ulscare.ui.components.Dock
 import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
+import ipca.healthcode.ulscare.ui.guides.GuideDetailView
+import ipca.healthcode.ulscare.ui.guides.GuidesView
 import ipca.healthcode.ulscare.ui.home.TabView
 import ipca.healthcode.ulscare.ui.lock.LockView
 import ipca.healthcode.ulscare.ui.lock.PinSetupView
 import ipca.healthcode.ulscare.ui.login.LoginView
 import ipca.healthcode.ulscare.ui.login.RecoverView
 import ipca.healthcode.ulscare.ui.login.RegisterView
+import ipca.healthcode.ulscare.ui.search.SearchView
 import ipca.healthcode.ulscare.ui.settings.SettingsView
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
+import ipca.healthcode.ulscare.ui.today.HistoryView
+import ipca.healthcode.ulscare.ui.today.NotTakenView
+import ipca.healthcode.ulscare.ui.today.TodayView
 import ipca.healthcode.ulscare.ui.welcome.WelcomeView
 
 @AndroidEntryPoint
@@ -194,15 +215,226 @@ fun ULSCareApp(
                 }
                 Tab.entries.forEach { tab ->
                     composable(route = tab.route) {
-                        TabView(
-                            tab = tab,
-                            settings = settings,
-                            bottomPadding = dockHeight,
-                            onSearch = { Toast.makeText(context, "A pesquisa chega na próxima fase.", Toast.LENGTH_SHORT).show() },
-                            onProfile = { navController.navigate(Screen.Settings.route) },
-                            onLargeText = onLargeText
-                        )
+                        val onSearch = { navController.navigate(Screen.Search.route) }
+                        val onProfile = { navController.navigate(Screen.Settings.route) }
+                        when (tab) {
+                            Tab.TODAY -> TodayView(
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onHistory = { navController.navigate(Screen.History.route) },
+                                onStock = { navController.navigate(Screen.Stock.route) },
+                                onNotTaken = { medId, date, time ->
+                                    navController.navigate(Screen.NotTaken.createRoute(medId, date, time))
+                                },
+                                onAppointment = { navController.goToTab(Tab.APPOINTMENTS, settings.profile) },
+                                onPlaces = { navController.navigate(Screen.Places.route) },
+                                onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                            )
+                            Tab.BOXES -> if (settings.profile == Profile.ADULTO) {
+                                BoxesView(
+                                    settings = settings,
+                                    bottomPadding = dockHeight,
+                                    onSearch = onSearch,
+                                    onProfile = onProfile,
+                                    onMedicationDetail = { id ->
+                                        navController.navigate(Screen.MedicationDetail.createRoute(id))
+                                    },
+                                    onAddMedication = {
+                                        navController.navigate(Screen.AddEditMedication.createRoute())
+                                    },
+                                    onStock = { navController.navigate(Screen.Stock.route) },
+                                    onDuplicateCheck = { navController.navigate(Screen.Duplicate.route) },
+                                )
+                            } else {
+                                TabView(
+                                    tab = tab,
+                                    settings = settings,
+                                    bottomPadding = dockHeight,
+                                    onSearch = onSearch,
+                                    onProfile = onProfile,
+                                    onLargeText = onLargeText,
+                                )
+                            }
+                            Tab.APPOINTMENTS -> AppointmentsView(
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onAddEditAppointment = { id ->
+                                    navController.navigate(Screen.AppointmentEdit.createRoute(id))
+                                },
+                                onPrepare = { navController.navigate(Screen.Prepare.route) },
+                                onSummary = { navController.navigate(Screen.Summary.route) },
+                                onQuestions = { navController.navigate(Screen.Questions.route) },
+                                onSurgery = { navController.navigate(Screen.Surgery.route) },
+                                onFalls = { navController.navigate(Screen.Falls.route) },
+                            )
+                            Tab.GUIDES -> GuidesView(
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onGuideDetail = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                                onSurgery = { navController.navigate(Screen.Surgery.route) },
+                                onFalls = { navController.navigate(Screen.Falls.route) },
+                                onPrepare = { navController.navigate(Screen.Prepare.route) },
+                            )
+                            else -> TabView(
+                                tab = tab,
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onLargeText = onLargeText,
+                            )
+                        }
                     }
+                }
+                composable(
+                    route = Screen.Search.route,
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) {
+                    SearchView(
+                        onBack = { navController.popBackStack() },
+                        onMedication = { id -> navController.navigate(Screen.MedicationDetail.createRoute(id)) },
+                        onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                        onSurgery = { navController.navigate(Screen.Surgery.route) },
+                        onFalls = { navController.navigate(Screen.Falls.route) },
+                        onSummary = { navController.navigate(Screen.Summary.route) },
+                    )
+                }
+                composable(route = Screen.History.route) {
+                    HistoryView(
+                        onBack = { navController.popBackStack() },
+                        onNotTaken = { medId, date, time ->
+                            navController.navigate(Screen.NotTaken.createRoute(medId, date, time))
+                        },
+                        onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                    )
+                }
+                composable(
+                    route = Screen.NotTaken.route,
+                    arguments = listOf(
+                        navArgument("medicationId") { type = NavType.StringType },
+                        navArgument("date") { type = NavType.StringType },
+                        navArgument("time") { type = NavType.StringType },
+                    ),
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) { entry ->
+                    val args = entry.arguments
+                    NotTakenView(
+                        medicationId = args?.getString("medicationId").orEmpty(),
+                        date = args?.getString("date").orEmpty(),
+                        time = args?.getString("time").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                        onQuestions = { navController.navigate(Screen.Questions.route) },
+                    )
+                }
+                composable(route = Screen.Stock.route) {
+                    StockView(
+                        onBack = { navController.popBackStack() },
+                        onSummary = { navController.navigate(Screen.Summary.route) },
+                    )
+                }
+                composable(
+                    route = Screen.MedicationDetail.route,
+                    arguments = listOf(navArgument("medicationId") { type = NavType.StringType }),
+                ) { entry ->
+                    val medId = entry.arguments?.getString("medicationId").orEmpty()
+                    MedicationDetailView(
+                        medicationId = medId,
+                        onBack = { navController.popBackStack() },
+                        onEdit = { id -> navController.navigate(Screen.AddEditMedication.createRoute(id)) },
+                        onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                        onStock = { navController.navigate(Screen.Stock.route) },
+                    )
+                }
+                composable(
+                    route = Screen.AddEditMedication.route,
+                    arguments = listOf(navArgument("medicationId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }),
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) { entry ->
+                    AddEditMedicationView(
+                        medicationId = entry.arguments?.getString("medicationId"),
+                        onBack = { navController.popBackStack() },
+                        onDuplicate = { navController.navigate(Screen.Duplicate.route) },
+                        onSaved = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Screen.Duplicate.route,
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) {
+                    DuplicateMedicationView(
+                        onBack = { navController.popBackStack() },
+                        onGoBoxes = {
+                            navController.popBackStack(Screen.Duplicate.route, inclusive = true)
+                            navController.goToTab(Tab.BOXES, settings.profile)
+                        },
+                        onGoQuestions = { navController.navigate(Screen.Questions.route) },
+                    )
+                }
+                composable(route = Screen.Questions.route) {
+                    QuestionsView(
+                        onBack = { navController.popBackStack() },
+                        onSummary = { navController.navigate(Screen.Summary.route) },
+                    )
+                }
+                composable(
+                    route = Screen.AppointmentEdit.route,
+                    arguments = listOf(navArgument("appointmentId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }),
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) { entry ->
+                    AppointmentEditView(
+                        appointmentId = entry.arguments?.getString("appointmentId"),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(route = Screen.Prepare.route) {
+                    PrepareView(
+                        onBack = { navController.popBackStack() },
+                        onSummary = { navController.navigate(Screen.Summary.route) },
+                        onQuestions = { navController.navigate(Screen.Questions.route) },
+                    )
+                }
+                composable(route = Screen.Summary.route) {
+                    SummaryView(
+                        settings = settings,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(route = Screen.Surgery.route) {
+                    SurgeryView(onBack = { navController.popBackStack() })
+                }
+                composable(route = Screen.Falls.route) {
+                    FallsView(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Screen.GuideDetail.route,
+                    arguments = listOf(navArgument("guideId") { type = NavType.StringType }),
+                ) { entry ->
+                    GuideDetailView(
+                        guideId = entry.arguments?.getString("guideId").orEmpty(),
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(route = Screen.Places.route) {
+                    PlacesView(onBack = { navController.popBackStack() })
                 }
             }
         }
@@ -231,7 +463,17 @@ fun ULSCareApp(
                 onDismiss = { plusOpen = false },
                 onAction = { action ->
                     plusOpen = false
-                    Toast.makeText(context, "«${action.label}» chega na próxima fase.", Toast.LENGTH_SHORT).show()
+                    when (action.id) {
+                        "photo_box", "scan_code", "prescription" ->
+                            Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
+                        "ask" ->
+                            Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show()
+                        "log_intake" -> navController.navigate(Screen.History.route)
+                        "record_question" -> navController.navigate(Screen.Questions.route)
+                        "places" -> navController.navigate(Screen.Places.route)
+                        "count_boxes" -> navController.navigate(Screen.Stock.route)
+                        "search" -> navController.navigate(Screen.Search.route)
+                    }
                 }
             )
         }
@@ -245,6 +487,36 @@ sealed class Screen(val route : String) {
     object Recover : Screen("recover")
     object Settings : Screen("settings")
     object PinSetup : Screen("pin_setup")
+    object Search : Screen("search")
+    object History : Screen("history")
+    object NotTaken : Screen("not_taken/{medicationId}/{date}/{time}") {
+        fun createRoute(medicationId : String, date : String, time : String) =
+            "not_taken/${android.net.Uri.encode(medicationId)}/${android.net.Uri.encode(date)}/${android.net.Uri.encode(time)}"
+    }
+    object Stock : Screen("stock")
+    object MedicationDetail : Screen("medication_detail/{medicationId}") {
+        fun createRoute(medicationId : String) = "medication_detail/${android.net.Uri.encode(medicationId)}"
+    }
+    object AddEditMedication : Screen("medication_edit?medicationId={medicationId}") {
+        fun createRoute(medicationId : String? = null) =
+            if (medicationId.isNullOrBlank()) "medication_edit"
+            else "medication_edit?medicationId=${android.net.Uri.encode(medicationId)}"
+    }
+    object Duplicate : Screen("duplicate")
+    object Questions : Screen("questions")
+    object AppointmentEdit : Screen("appointment_edit?appointmentId={appointmentId}") {
+        fun createRoute(appointmentId : String? = null) =
+            if (appointmentId.isNullOrBlank()) "appointment_edit"
+            else "appointment_edit?appointmentId=${android.net.Uri.encode(appointmentId)}"
+    }
+    object Prepare : Screen("prepare")
+    object Summary : Screen("summary")
+    object Surgery : Screen("surgery")
+    object Falls : Screen("falls")
+    object GuideDetail : Screen("guide_detail/{guideId}") {
+        fun createRoute(guideId : String) = "guide_detail/${android.net.Uri.encode(guideId)}"
+    }
+    object Places : Screen("places")
 }
 
 // Vai para o início do perfil e limpa a pilha (depois do arranque, de entrar ou de mudar de perfil).

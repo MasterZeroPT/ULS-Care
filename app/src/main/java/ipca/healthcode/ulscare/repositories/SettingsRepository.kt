@@ -34,6 +34,8 @@ class SettingsRepository @Inject constructor(
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_FAILURES = intPreferencesKey("pin_failures")
         val PIN_WAIT_UNTIL = longPreferencesKey("pin_wait_until")
+        val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
+        val SNOOZED_DOSES = stringPreferencesKey("snoozed_doses")
     }
 
     val settings : Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -132,6 +134,44 @@ class SettingsRepository @Inject constructor(
             prefs[Keys.APP_LOCK] = false
         }
     }
+
+    val snoozedDoses : Flow<Map<String, Long>> = dataStore.data.map { prefs ->
+        decodeSnoozes(prefs[Keys.SNOOZED_DOSES])
+    }
+
+    suspend fun isDemoSeeded() : Boolean =
+        dataStore.data.first()[Keys.DEMO_SEEDED] ?: false
+
+    suspend fun setDemoSeeded(seeded : Boolean) {
+        dataStore.edit { it[Keys.DEMO_SEEDED] = seeded }
+    }
+
+    suspend fun setSnoozed(doseKey : String, untilMillis : Long?) {
+        dataStore.edit { prefs ->
+            val current = decodeSnoozes(prefs[Keys.SNOOZED_DOSES]).toMutableMap()
+            if (untilMillis == null) current.remove(doseKey) else current[doseKey] = untilMillis
+            prefs[Keys.SNOOZED_DOSES] = encodeSnoozes(current)
+        }
+    }
+
+    suspend fun clearSnoozes() {
+        dataStore.edit { it.remove(Keys.SNOOZED_DOSES) }
+    }
+
+    private fun decodeSnoozes(raw : String?) : Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(";").mapNotNull { entry ->
+            val sep = entry.lastIndexOf('=')
+            if (sep <= 0) null
+            else {
+                val until = entry.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                entry.substring(0, sep) to until
+            }
+        }.toMap()
+    }
+
+    private fun encodeSnoozes(map : Map<String, Long>) : String =
+        map.entries.joinToString(";") { "${it.key}=${it.value}" }
 
     companion object {
         const val NAME_MAX = 20

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.models.Profile
+import ipca.healthcode.ulscare.repositories.DemoDataRepository
 import ipca.healthcode.ulscare.repositories.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,8 @@ data class WelcomeViewState(
 // Primeiro arranque: só o perfil e, se quiser, um nome curto. Sem conta.
 @HiltViewModel
 class WelcomeViewModel @Inject constructor(
-    private val settingsRepository : SettingsRepository
+    private val settingsRepository : SettingsRepository,
+    private val demoDataRepository : DemoDataRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WelcomeViewState())
@@ -41,6 +43,7 @@ class WelcomeViewModel @Inject constructor(
         }
         viewModelScope.launch {
             settingsRepository.finishOnboarding(profile, _uiState.value.name)
+            demoDataRepository.ensureAdultSeedIfNeeded(profile)
             onSuccess(profile)
         }
     }
