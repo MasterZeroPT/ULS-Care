@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,11 +19,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.LOCALE_PT
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
+import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
@@ -33,6 +36,7 @@ import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,6 +73,32 @@ fun MedicationDetailView(
         }
     ) {
         if (med == null) return@FormScaffold
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                med.purpose.ifBlank { med.status.label },
+                style = Uls.type.sub,
+                color = colors.ink2,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            FixedTextSize {
+                GlassPill(
+                    text = "Ouvir",
+                    icon = R.drawable.ph_speaker_high_fill,
+                    onClick = {
+                        val schedule = if (med.asNeeded) "apenas se necessário" else med.times.joinToString(" e ")
+                        Speaker.speak(
+                            "${med.name} ${med.strength}. ${med.dose}. Horário: $schedule. " +
+                                "${med.instructions} Em casa: ${med.stockQty} unidades."
+                        )
+                    }
+                )
+            }
+        }
 
         val (statusColor, statusBg) = when (med.status) {
             MedicationStatus.ATIVO -> colors.green to colors.greenTint

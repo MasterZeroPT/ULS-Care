@@ -200,6 +200,7 @@ fun AdherenceRing(
                     style = Uls.type.title.copy(fontSize = 23.sp, fontWeight = FontWeight.SemiBold),
                     color = colors.ink,
                     maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

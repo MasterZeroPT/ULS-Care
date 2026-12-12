@@ -34,13 +34,16 @@ import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.components.BadgePill
+import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -58,13 +61,15 @@ fun GuidesView(
     val viewModel : GuidesViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
     val colors = Uls.colors
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
             .profileWash()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
     ) {
         ScreenHeader(
             eyebrow = "Guias",
@@ -74,24 +79,40 @@ fun GuidesView(
             onProfile = onProfile,
         )
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Uls.metrics.screenPadding)
-                .padding(top = 28.dp, bottom = 16.dp)
+                .padding(top = 28.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Guias",
-                style = Uls.type.largeTitle,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Escritos e validados pela equipa da ULS-BE",
-                style = Uls.type.sub,
-                color = colors.ink2
-            )
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "Guias",
+                    style = Uls.type.largeTitle,
+                    color = colors.ink,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Escritos e validados pela equipa da ULS-BE",
+                    style = Uls.type.sub,
+                    color = colors.ink2
+                )
+            }
+            FixedTextSize {
+                GlassPill(
+                    text = "Ouvir",
+                    icon = R.drawable.ph_speaker_high_fill,
+                    onClick = {
+                        val termsSummary = uiState.terms.joinToString(". ") { "${it.term}: ${it.definition}" }
+                        Speaker.speak(
+                            "Guias práticos de saúde validados pela equipa da ULS Barcelos Esposende. Dicionário rápido: $termsSummary"
+                        )
+                    }
+                )
+            }
         }
 
         Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {

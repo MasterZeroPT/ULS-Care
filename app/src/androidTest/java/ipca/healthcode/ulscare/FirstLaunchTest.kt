@@ -97,9 +97,9 @@ class FirstLaunchTest {
     fun seniorTemTresSeparadores() {
         continueAs("Sénior")
         waitForText("Início")
-        compose.onNodeWithText("Início").assertIsDisplayed()
-        compose.onNodeWithText("Caixas").assertIsDisplayed()
-        compose.onNodeWithText("Ajuda").assertIsDisplayed()
+        compose.onNode(hasText("Início") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
+        compose.onNode(hasText("Caixas") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
+        compose.onNode(hasText("Ajuda") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
         compose.onAllNodes(hasText("Consultas")).assertCountEquals(0)
     }
 

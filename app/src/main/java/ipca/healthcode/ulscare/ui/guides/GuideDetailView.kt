@@ -39,6 +39,7 @@ import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
+import ipca.healthcode.ulscare.ui.components.SegmentedPillBar
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.TrafficLightCard
 import ipca.healthcode.ulscare.ui.components.TrafficLightItem
@@ -81,35 +82,12 @@ fun GuideDetailView(
             "surgery" to "Cirurgia",
             "discharge" to "Alta",
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(Capsule)
-                .background(colors.fill)
-                .horizontalScroll(rememberScrollState())
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            tabs.forEach { (id, label) ->
-                val selected = uiState.selectedGuideId == id
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 44.dp)
-                        .clip(Capsule)
-                        .background(if (selected) colors.surface else Color.Transparent)
-                        .pressable(onClick = { viewModel.selectGuide(id) }, role = Role.Tab)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = if (selected) Uls.type.sub.copy(fontWeight = FontWeight.SemiBold) else Uls.type.sub,
-                        color = if (selected) colors.ink else colors.ink2,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+        SegmentedPillBar(
+            options = tabs,
+            selected = tabs.firstOrNull { it.first == uiState.selectedGuideId } ?: tabs.first(),
+            label = { it.second },
+            onSelect = { viewModel.selectGuide(it.first) },
+        )
 
         if (guide != null) {
             Spacer(Modifier.height(16.dp))

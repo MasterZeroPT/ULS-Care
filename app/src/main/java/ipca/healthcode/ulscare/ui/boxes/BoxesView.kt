@@ -55,6 +55,7 @@ import ipca.healthcode.ulscare.ui.components.ScreenHeader
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
+import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
@@ -76,13 +77,15 @@ fun BoxesView(
     val colors = Uls.colors
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
             .profileWash()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
     ) {
         ScreenHeader(
             eyebrow = "Caixas",

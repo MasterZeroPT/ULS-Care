@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -59,7 +60,7 @@ private val darkVeil = Color(60, 62, 70).copy(alpha = 0.42f)
 @Composable
 fun Modifier.glass(
     shape : Shape,
-    @Suppress("UNUSED_PARAMETER") strong : Boolean = false,
+    strong : Boolean = false,
     corner : Dp? = null,
 ) : Modifier {
     val colors = Uls.colors
@@ -80,18 +81,18 @@ fun Modifier.glass(
 
     if (blurOn) {
         // o Haze só desfoca e refrata: a cor e as arestas são as do mockup, desenhadas a seguir
-        // o Haze escolhe claro/escuro pelo tema do sistema; a app tem o seu, por isso escreve-se aqui
-        val style = remember(corner, dark) {
+        val style = remember(corner, dark, strong) {
             GlassStyle {
                 shape(if (corner == null) ContinuousRoundedCornerShape(50) else ContinuousRoundedCornerShape(corner))
                 tint(Color.Transparent)
                 if (dark) {
-                    specularIntensity(0.38f)
-                    ambientResponse(0.08f)
+                    specularIntensity(0.42f)
+                    ambientResponse(0.10f)
                     contrast(-0.31f)
                     whitePoint(-0.23f)
                     chromaMultiplier(1.25f)
                 } else {
+                    specularIntensity(0.28f)
                     contrast(0f)
                     whitePoint(0f)
                 }
@@ -100,22 +101,32 @@ fun Modifier.glass(
                 rimHighlight(0f, 0.dp, 0f)
             }
         }
-        m = m.hazeGlass(input = HazeInput.Sources(hazeState!!), style = style)
+        m = m.hazeGlass(input = HazeInput.Sources(hazeState), style = style)
     }
 
-    val base = if (dark) colors.surface else Color.Transparent
-    // com desfoque, o gradiente claro deixa passar um pouco do que está por trás
-    val lightAlpha = if (blurOn) 0.85f else 1f
+    // Com «Reduzir transparências» ligado (blurOn = false), a superfície fica totalmente opaca e contrastada.
+    val lightStopScale = if (blurOn) (if (strong) 0.54f else 0.38f) else 0f
+    val lightVeilAlpha = if (blurOn) (if (strong) 0.44f else 0.30f) else 0f
     m = m.drawBehind {
         val outline = shape.createOutline(size, layoutDirection, this)
-        if (!blurOn && dark) drawOutline(outline, base)
-        val stops = if (dark) darkStops else lightStops.map { (p, c) -> p to c.copy(alpha = c.alpha * lightAlpha) }.toTypedArray()
-        val (start, end) = cssGradientLine(size, if (dark) 135f else 160f)
-        drawOutline(outline, Brush.linearGradient(*stops, start = start, end = end))
-        drawOutline(outline, if (dark) darkVeil else lightVeil.copy(alpha = lightVeil.alpha * lightAlpha))
+        if (!blurOn) {
+            drawOutline(outline, colors.surface)
+            drawOutline(outline, colors.sep, style = Stroke(width = 1.dp.toPx()))
+        } else if (dark) {
+            val (start, end) = cssGradientLine(size, 135f)
+            drawOutline(outline, Brush.linearGradient(*darkStops, start = start, end = end))
+            drawOutline(outline, if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil)
+        } else {
+            val stops = lightStops.map { (p, c) -> p to c.copy(alpha = c.alpha * lightStopScale) }.toTypedArray()
+            val (start, end) = cssGradientLine(size, 160f)
+            drawOutline(outline, Brush.linearGradient(*stops, start = start, end = end))
+            drawOutline(outline, lightVeil.copy(alpha = lightVeilAlpha))
+        }
     }
 
-    // aresta de luz por dentro (box-shadow inset)
+    if (!blurOn) return m
+
+    // aresta de luz por dentro (box-shadow inset) apenas no modo vidro ativo
     return if (dark) {
         m
             .innerShadow(shape, Shadow(radius = 1.dp, color = Color.White.copy(alpha = 0.35f), spread = (-1).dp, offset = DpOffset(1.5.dp, 1.5.dp)))

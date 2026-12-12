@@ -2,19 +2,24 @@ package ipca.healthcode.ulscare.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,12 +40,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ipca.healthcode.ulscare.ui.theme.Uls
@@ -199,7 +209,7 @@ fun GlassIconButton(
     }
 }
 
-// Seletor de opções em cápsula (ex.: Automático / Claro / Escuro).
+// Seletor de opções em cápsula com pílula ativa deslizante (ex.: Automático / Claro / Escuro).
 @Composable
 fun <T> SegmentedPicker(
     options : List<T>,
@@ -209,31 +219,128 @@ fun <T> SegmentedPicker(
     modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .clip(Capsule)
             .background(colors.fill)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(3.dp)
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
+        val count = options.size.coerceAtLeast(1)
+        val gap = 3.dp
+        val itemWidth = (maxWidth - gap * (count - 1)) / count
+        val idx = options.indexOf(selected).coerceAtLeast(0)
+        val pillOffset by animateDpAsState(
+            targetValue = (itemWidth + gap) * idx,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+            label = "pickerOffset"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = pillOffset)
+                .width(itemWidth)
+                .height(44.dp)
+                .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))
+                .clip(Capsule)
+                .background(colors.surface)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(Capsule)
+                        .pressable(onClick = { onSelect(option) }, role = Role.RadioButton),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label(option),
+                        style = if (isSelected) Uls.type.bodyStrong else Uls.type.body,
+                        color = if (isSelected) colors.ink else colors.ink2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Barra de separadores com scroll horizontal e pílula ativa deslizante suave.
+@Composable
+fun <T> SegmentedPillBar(
+    options : List<T>,
+    selected : T,
+    label : (T) -> String,
+    onSelect : (T) -> Unit,
+    modifier : Modifier = Modifier,
+) {
+    val colors = Uls.colors
+    val density = LocalDensity.current
+    val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
+    val activeIdx = options.indexOf(selected).coerceAtLeast(0)
+    val activeBounds = bounds[activeIdx]
+    val animOffset by animateDpAsState(
+        targetValue = activeBounds?.first ?: 0.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        label = "pillOffset"
+    )
+    val animWidth by animateDpAsState(
+        targetValue = activeBounds?.second ?: 0.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        label = "pillWidth"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(Capsule)
+            .background(colors.fill)
+            .horizontalScroll(rememberScrollState())
+            .padding(4.dp)
+    ) {
+        if (activeBounds != null && animWidth > 0.dp) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .offset(x = animOffset)
+                    .width(animWidth)
                     .height(44.dp)
+                    .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))
                     .clip(Capsule)
-                    .background(if (isSelected) colors.surface else Color.Transparent)
-                    .pressable(onClick = { onSelect(option) }, role = Role.RadioButton),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label(option),
-                    style = if (isSelected) Uls.type.bodyStrong else Uls.type.body,
-                    color = if (isSelected) colors.ink else colors.ink2,
-                    maxLines = 1
-                )
+                    .background(colors.surface)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { index, option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .onGloballyPositioned { coords ->
+                            val xDp = with(density) { coords.positionInParent().x.toDp() }
+                            val wDp = with(density) { coords.size.width.toDp() }
+                            if (bounds[index] != (xDp to wDp)) {
+                                bounds[index] = xDp to wDp
+                            }
+                        }
+                        .clip(Capsule)
+                        .pressable(onClick = { onSelect(option) }, role = Role.Tab)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label(option),
+                        style = if (isSelected) Uls.type.sub.copy(fontWeight = FontWeight.SemiBold) else Uls.type.sub,
+                        color = if (isSelected) colors.ink else colors.ink2,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }

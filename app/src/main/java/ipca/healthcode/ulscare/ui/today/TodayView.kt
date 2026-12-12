@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +80,7 @@ import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SectionHeaderWithLink
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
 import ipca.healthcode.ulscare.ui.components.TextButtonLink
+import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
@@ -83,6 +89,7 @@ import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlin.math.absoluteValue
 
 @Composable
 fun TodayView(
@@ -111,13 +118,16 @@ fun TodayView(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
+
     Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.bg)
                 .profileWash()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
         ) {
             ScreenHeader(
                 eyebrow = "Hoje",
@@ -211,13 +221,9 @@ fun TodayView(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    StackedTipCard(
-                        title = "Para o estômago não se queixar",
-                        body = uiState.nextDose?.medication?.instructions?.ifBlank {
-                            "Tome a Metformina a meio ou no fim do jantar, nunca em jejum."
-                        } ?: "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
-                        source = "Folheto oficial · revisto pela ULS-BE",
-                        onClick = { onGuide("metformina") }
+                    LeafletCarouselDeck(
+                        nextDoseMedication = uiState.nextDose?.medication,
+                        onOpenGuide = onGuide,
                     )
 
                     if (uiState.todayDoses.isNotEmpty()) {
@@ -342,7 +348,7 @@ private fun DoseHeroCard(
     } else {
         dose.time
     }
-    val momentLabel = dose.medication.moments.lastOrNull()?.let { "com o ${it.label.lowercase(LOCALE_PT)}" }
+    val momentLabel = dose.medication.moments.lastOrNull()?.withMomentLabel
         ?: "toma habitual"
 
     UlsCard(shape = SquircleShape(26.dp), contentPadding = 20.dp) {
@@ -495,71 +501,176 @@ private fun DoseHeroCard(
     }
 }
 
+private data class LeafletTip(
+    val guideId : String,
+    val title : String,
+    val body : String,
+    val source : String,
+)
+
 @Composable
-private fun StackedTipCard(
-    title : String,
-    body : String,
-    source : String,
-    onClick : () -> Unit,
+private fun LeafletCarouselDeck(
+    nextDoseMedication : Medication?,
+    onOpenGuide : (String) -> Unit,
 ) {
     val colors = Uls.colors
-    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .height(22.dp)
-                .clip(SquircleShape(20.dp))
-                .background(colors.surface.copy(alpha = 0.45f))
+    val tips = remember(nextDoseMedication?.id, nextDoseMedication?.instructions) {
+        val isLosartan = nextDoseMedication?.activeIngredient?.contains("losartan", ignoreCase = true) == true
+        val firstTip = if (isLosartan) {
+            LeafletTip(
+                guideId = "losartan",
+                title = "Levantar-se sem tonturas",
+                body = nextDoseMedication.instructions.ifBlank {
+                    "Tome o Losartan de manhã à mesma hora e levante-se devagar da cama."
+                },
+                source = "Folheto oficial · revisto pela ULS-BE",
+            )
+        } else {
+            LeafletTip(
+                guideId = "metformina",
+                title = "Para o estômago não se queixar",
+                body = nextDoseMedication?.instructions?.ifBlank {
+                    "Tome a Metformina a meio ou no fim do jantar, nunca em jejum."
+                } ?: "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
+                source = "Folheto oficial · revisto pela ULS-BE",
+            )
+        }
+        val secondTip = if (isLosartan) {
+            LeafletTip(
+                guideId = "metformina",
+                title = "Para o estômago não se queixar",
+                body = "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
+                source = "Folheto ULS-BE · Metformina",
+            )
+        } else {
+            LeafletTip(
+                guideId = "losartan",
+                title = "Levantar-se sem tonturas",
+                body = "Ao tomar Losartan, sente-se na borda da cama alguns segundos antes de ficar de pé.",
+                source = "Guia ULS-BE · Tensão arterial",
+            )
+        }
+        listOf(
+            firstTip,
+            secondTip,
+            LeafletTip(
+                guideId = "teas",
+                title = "Chás seguros e o que evitar",
+                body = "Camomila e tília são seguras à noite; evite hipericão e sumo de toranja sem falar com o médico.",
+                source = "Semáforo de chás · ULS-BE",
+            ),
+            LeafletTip(
+                guideId = "surgery",
+                title = "Preparação segura antes de exames",
+                body = "Confirme o jejum de 6 horas e traga sempre um acompanhante adulto no dia da cirurgia.",
+                source = "Guia de cirurgia · ULS-BE",
+            ),
         )
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .height(26.dp)
-                .clip(SquircleShape(22.dp))
-                .background(colors.surface.copy(alpha = 0.78f))
-        )
-        UlsCard(
-            onClick = onClick,
-            shape = SquircleShape(24.dp),
-            contentPadding = 16.dp,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    painterResource(R.drawable.ph_leaf_fill),
-                    contentDescription = null,
-                    tint = colors.green,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(title, style = Uls.type.headline, color = colors.ink)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(body, style = Uls.type.sub, color = colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(source, style = Uls.type.foot, color = colors.ink3)
-                Box(
-                    modifier = Modifier.size(31.dp).clip(CircleShape).background(colors.fill),
-                    contentAlignment = Alignment.Center
+    }
+    val pagerState = rememberPagerState(pageCount = { tips.size })
+
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            // Cartões de fundo que simulam a pilha física atrás do cartão ativo.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .height(22.dp)
+                    .clip(SquircleShape(20.dp))
+                    .background(colors.surface.copy(alpha = 0.48f))
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .height(26.dp)
+                    .clip(SquircleShape(22.dp))
+                    .background(colors.surface.copy(alpha = 0.80f))
+            )
+            HorizontalPager(
+                state = pagerState,
+                pageSpacing = 12.dp,
+                contentPadding = PaddingValues(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) { page ->
+                val tip = tips[page]
+                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                val scale = 1f - 0.04f * pageOffset.coerceIn(0f, 1f)
+                UlsCard(
+                    onClick = { onOpenGuide(tip.guideId) },
+                    shape = SquircleShape(24.dp),
+                    contentPadding = 16.dp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                 ) {
-                    Icon(
-                        painterResource(R.drawable.ph_arrow_right_bold),
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(15.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ph_leaf_fill),
+                                contentDescription = null,
+                                tint = colors.green,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(tip.title, style = Uls.type.headline, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            "${page + 1}/${tips.size}",
+                            style = Uls.type.foot,
+                            color = colors.ink3
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(tip.body, style = Uls.type.sub, color = colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tip.source, style = Uls.type.foot, color = colors.ink3)
+                        Box(
+                            modifier = Modifier.size(31.dp).clip(CircleShape).background(colors.fill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ph_arrow_right_bold),
+                                contentDescription = null,
+                                tint = colors.ink,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
                 }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(tips.size) { index ->
+                val active = index == pagerState.currentPage
+                Box(
+                    Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(width = if (active) 16.dp else 6.dp, height = 6.dp)
+                        .clip(CircleShape)
+                        .background(if (active) colors.accent else colors.fill2)
+                )
             }
         }
     }
@@ -593,7 +704,9 @@ private fun TodayDoseRow(dose : DoseOccurrence, nowMinutes : Int, onClick : () -
             text = dose.time,
             style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
             color = colors.ink,
-            modifier = Modifier.width(46.dp)
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.widthIn(min = 56.dp)
         )
         Column(Modifier.weight(1f)) {
             Text(

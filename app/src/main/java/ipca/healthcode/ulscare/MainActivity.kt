@@ -71,6 +71,8 @@ import ipca.healthcode.ulscare.ui.boxes.DuplicateMedicationView
 import ipca.healthcode.ulscare.ui.boxes.MedicationDetailView
 import ipca.healthcode.ulscare.ui.boxes.StockView
 import ipca.healthcode.ulscare.ui.components.Dock
+import ipca.healthcode.ulscare.ui.components.DockCollapseState
+import ipca.healthcode.ulscare.ui.components.LocalDockCollapseState
 import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
 import ipca.healthcode.ulscare.ui.guides.GuideDetailView
@@ -151,6 +153,8 @@ fun ULSCareApp(
     var plusOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val hazeState = rememberHazeState()
+    val dockCollapseState = remember { DockCollapseState() }
+    LaunchedEffect(currentTab) { dockCollapseState.expand() }
 
     // destino inicial: o primeiro arranque pede o perfil; depois abre logo no início do perfil
     val startDestination = remember {
@@ -162,6 +166,7 @@ fun ULSCareApp(
     Box(modifier.fillMaxSize().background(Uls.colors.bg)) {
         // tudo o que fica por trás do vidro da doca
         Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+            CompositionLocalProvider(LocalDockCollapseState provides dockCollapseState) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
@@ -437,6 +442,7 @@ fun ULSCareApp(
                     PlacesView(onBack = { navController.popBackStack() })
                 }
             }
+            }
         }
 
         CompositionLocalProvider(LocalHazeState provides hazeState) {
@@ -455,6 +461,7 @@ fun ULSCareApp(
                     onQuestion = { Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show() },
                     showPlus = settings.profile.hasPlus,
                     showMic = settings.profile == Profile.SENIOR,
+                    questionCollapsed = dockCollapseState.collapsed,
                     onPlus = { plusOpen = true }
                 )
             }

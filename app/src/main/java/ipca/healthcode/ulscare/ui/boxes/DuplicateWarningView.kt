@@ -27,13 +27,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
+import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
 import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -49,6 +52,34 @@ fun DuplicateMedicationView(
     val conflict = uiState.conflict
 
     FormScaffold(title = "Caixa nova", onBack = { viewModel.cancel(onBack) }, isSheet = true) {
+        if (conflict != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Comparador de princípio ativo",
+                    style = Uls.type.sub,
+                    color = colors.ink2,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                FixedTextSize {
+                    GlassPill(
+                        text = "Ouvir",
+                        icon = R.drawable.ph_speaker_high_fill,
+                        onClick = {
+                            val ing = conflict.existing.activeIngredient.ifBlank { conflict.existing.name }
+                            Speaker.speak(
+                                "Atenção: são o mesmo medicamento, com princípio ativo $ing. " +
+                                    "Caixa habitual ${conflict.existing.name} e nova caixa ${conflict.candidate.name}. " +
+                                    "Termine primeiro a caixa antiga e nunca tome as duas ao mesmo tempo."
+                            )
+                        }
+                    )
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -30,13 +30,16 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
+import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
@@ -58,6 +61,30 @@ fun NotTakenView(
     }
 
     FormScaffold(title = "Não tomei", onBack = onBack, isSheet = true) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                uiState.medicationLabel,
+                style = Uls.type.sub,
+                color = colors.ink2,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            FixedTextSize {
+                GlassPill(
+                    text = "Ouvir",
+                    icon = R.drawable.ph_speaker_high_fill,
+                    onClick = {
+                        Speaker.speak(
+                            "Não tomei ${uiState.medicationLabel}. Regra de segurança: nunca tome dois comprimidos juntos " +
+                                "para compensar o esquecimento. Se já estiver perto da próxima toma, salte esta e continue no horário habitual."
+                        )
+                    }
+                )
+            }
+        }
         // Cartão âmbar de segurança («não tomar a dobrar»)
         Column(
             modifier = Modifier

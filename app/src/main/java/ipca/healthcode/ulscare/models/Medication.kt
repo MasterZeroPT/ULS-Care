@@ -3,11 +3,11 @@ package ipca.healthcode.ulscare.models
 import ipca.healthcode.ulscare.LOCALE_PT
 import java.text.Normalizer
 
-enum class DayMoment(val label : String, val defaultTime : String) {
-    MANHA("Manhã", "08:00"),
-    ALMOCO("Almoço", "13:00"),
-    JANTAR("Jantar", "20:00"),
-    DEITAR("Deitar", "22:00"),
+enum class DayMoment(val label : String, val defaultTime : String, val withMomentLabel : String) {
+    MANHA("Manhã", "08:00", "de manhã"),
+    ALMOCO("Almoço", "13:00", "ao almoço"),
+    JANTAR("Jantar", "20:00", "com o jantar"),
+    DEITAR("Deitar", "22:00", "ao deitar"),
 }
 
 enum class MedicationStatus(val label : String) {

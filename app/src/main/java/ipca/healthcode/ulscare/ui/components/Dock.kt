@@ -4,12 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,10 +36,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -56,9 +65,44 @@ import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
+@Stable
+class DockCollapseState {
+    var collapsed by mutableStateOf(false)
+        private set
+
+    fun update(scrollOffset : Int, previousOffset : Int) {
+        if (scrollOffset <= 24) {
+            collapsed = false
+        } else if (scrollOffset - previousOffset > 8) {
+            collapsed = true
+        } else if (previousOffset - scrollOffset > 8) {
+            collapsed = false
+        }
+    }
+
+    fun expand() {
+        collapsed = false
+    }
+}
+
+val LocalDockCollapseState = staticCompositionLocalOf<DockCollapseState?> { null }
+
+// Observa o scroll de cada separador para recolher a barra da IA para apenas a bolinha ao descer.
+@Composable
+fun TrackDockScroll(scrollState : ScrollState) {
+    val controller = LocalDockCollapseState.current ?: return
+    LaunchedEffect(scrollState, controller) {
+        var prev = scrollState.value
+        snapshotFlow { scrollState.value }.collect { cur ->
+            controller.update(cur, prev)
+            prev = cur
+        }
+    }
+}
+
 // Doca do mockup: campo «Pergunte sobre os seus medicamentos» com a bolinha,
 // separadores em vidro e botão «+». A pílula do separador ativo desliza com mola.
-// Medidas do mockup: campo 48 dp, separadores 62 dp, «+» 62 dp, 8 dp entre peças.
+// Ao fazer scroll para baixo, a barra IA recolhe suavemente para a bolinha flutuante.
 @Composable
 fun Dock(
     tabs : List<Tab>,
@@ -71,6 +115,7 @@ fun Dock(
     onPlus : () -> Unit,
     modifier : Modifier = Modifier,
     showMic : Boolean = false,
+    questionCollapsed : Boolean = false,
 ) = FixedTextSize {
     Column(
         modifier = modifier
@@ -81,7 +126,12 @@ fun Dock(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showQuestion) {
-            QuestionField(hint = questionHint, showMic = showMic, onClick = onQuestion)
+            QuestionField(
+                hint = questionHint,
+                showMic = showMic,
+                collapsed = questionCollapsed,
+                onClick = onQuestion,
+            )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -102,36 +152,62 @@ fun Dock(
 }
 
 @Composable
-private fun QuestionField(hint : String, showMic : Boolean, onClick : () -> Unit) {
+private fun QuestionField(
+    hint : String,
+    showMic : Boolean,
+    collapsed : Boolean,
+    onClick : () -> Unit,
+) {
     val colors = Uls.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .glass(Capsule)
-            .clip(Capsule)
-            .pressable(onClick = onClick, pressedScale = 0.985f)
-            .padding(horizontal = 6.dp)
-            .semantics { contentDescription = hint },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Mascot(size = 34.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            hint,
-            style = Uls.type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
-            color = if (colors.isDark) colors.ink2 else Color(0xFF8A8B90),
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val targetWidth = if (collapsed) 46.dp else maxWidth
+        val width by animateDpAsState(
+            targetValue = targetWidth,
+            animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+            label = "questionWidth"
         )
-        if (showMic) {
-            // Sénior: microfone verde à direita («Fale comigo, eu ouço»)
-            Box(
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.accent),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(R.drawable.ph_microphone_fill), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        val textAlpha by animateFloatAsState(
+            targetValue = if (collapsed) 0f else 1f,
+            animationSpec = tween(durationMillis = 160),
+            label = "questionTextAlpha"
+        )
+        val horizontalPad = if (collapsed) 6.dp else 6.dp
+
+        Row(
+            modifier = Modifier
+                .width(width)
+                .height(48.dp)
+                .glass(Capsule)
+                .clip(Capsule)
+                .pressable(onClick = onClick, pressedScale = 0.96f)
+                .padding(horizontal = horizontalPad)
+                .semantics { contentDescription = hint },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Mascot(size = 34.dp)
+            if (width > 80.dp) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    hint,
+                    style = Uls.type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                    color = if (colors.isDark) colors.ink2 else Color(0xFF8A8B90),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).alpha(textAlpha)
+                )
+                if (showMic) {
+                    // Sénior: microfone verde à direita («Fale comigo, eu ouço»)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .alpha(textAlpha)
+                            .clip(CircleShape)
+                            .background(colors.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(R.drawable.ph_microphone_fill), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }
@@ -215,20 +291,31 @@ val plusActions = listOf(
     PlusAction("search", "Pesquisar", R.drawable.ph_magnifying_glass_bold),
 )
 
-// Menu «+» (3 × 3): cresce a partir do botão, como o morph do mockup.
+// Menu «+» (3 × 3): cresce com mola a partir do botão «+» e desfoque Haze sobre o conteúdo.
 @Composable
 fun PlusMenu(
     visible : Boolean,
     onDismiss : () -> Unit,
     onAction : (PlusAction) -> Unit,
 ) {
+    val scrimColor = if (Uls.metrics.glassBlur) {
+        Color.Black.copy(alpha = 0.24f)
+    } else {
+        Color.Black.copy(alpha = 0.56f)
+    }
+    val tileSurface = if (Uls.metrics.glassBlur) {
+        Uls.colors.fill
+    } else {
+        Uls.colors.surface2
+    }
+
     // o «voltar» do Android fecha o menu em vez de sair do ecrã
     BackHandler(enabled = visible, onBack = onDismiss)
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f))
+                .background(scrimColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -240,15 +327,15 @@ fun PlusMenu(
         AnimatedVisibility(
             visible = visible,
             enter = scaleIn(
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-                initialScale = 0.2f,
-                transformOrigin = TransformOrigin(0.92f, 0.95f)
-            ) + fadeIn(tween(120)),
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                initialScale = 0.14f,
+                transformOrigin = TransformOrigin(0.90f, 0.96f)
+            ) + fadeIn(tween(140)),
             exit = scaleOut(
                 animationSpec = tween(180),
-                targetScale = 0.2f,
-                transformOrigin = TransformOrigin(0.92f, 0.95f)
-            ) + fadeOut(tween(160)),
+                targetScale = 0.14f,
+                transformOrigin = TransformOrigin(0.90f, 0.96f)
+            ) + fadeOut(tween(140)),
         ) {
             Column(
                 modifier = Modifier
@@ -268,7 +355,7 @@ fun PlusMenu(
                                     .weight(1f)
                                     .height(96.dp)
                                     .clip(UlsShapes.row)
-                                    .background(Uls.colors.fill)
+                                    .background(tileSurface)
                                     .pressable(onClick = { onAction(action) }, pressedScale = 0.95f),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
@@ -283,7 +370,14 @@ fun PlusMenu(
                                     Icon(painterResource(action.icon), contentDescription = null, tint = Uls.colors.ink, modifier = Modifier.size(24.dp))
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Text(action.label, style = Uls.type.foot, color = Uls.colors.ink, textAlign = TextAlign.Center, maxLines = 2)
+                                Text(
+                                    action.label,
+                                    style = Uls.type.foot,
+                                    color = Uls.colors.ink,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
                             }
                         }
                     }

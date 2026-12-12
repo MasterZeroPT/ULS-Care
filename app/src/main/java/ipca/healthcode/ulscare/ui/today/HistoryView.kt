@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -279,7 +280,9 @@ private fun HistoryDoseRow(
                 text = dose.time,
                 style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.ink,
-                modifier = Modifier.width(44.dp)
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.widthIn(min = 56.dp)
             )
             Column(Modifier.weight(1f)) {
                 Text(
