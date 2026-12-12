@@ -99,6 +99,8 @@ dependencies {
 
     // preferências guardadas só no telemóvel (perfil, nome curto, tema, letra)
     implementation("androidx.datastore:datastore-preferences:1.1.7")
+    // impressão digital para desbloquear a app (BiometricPrompt)
+    implementation("androidx.biometric:biometric:1.1.0")
 
     // OCR no telemóvel (versão bundled: funciona logo, mesmo sem rede)
     implementation("com.google.mlkit:text-recognition:16.0.1")

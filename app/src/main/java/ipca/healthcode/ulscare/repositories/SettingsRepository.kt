@@ -9,6 +9,7 @@ import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.models.UserSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +28,8 @@ class SettingsRepository @Inject constructor(
         val LARGE_TEXT = booleanPreferencesKey("large_text")
         val READ_ALOUD = booleanPreferencesKey("read_aloud")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val PIN_HASH = stringPreferencesKey("pin_hash")
     }
 
     val settings : Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -39,6 +42,7 @@ class SettingsRepository @Inject constructor(
             largeText = prefs[Keys.LARGE_TEXT] ?: default.largeText,
             readAloud = prefs[Keys.READ_ALOUD] ?: default.readAloud,
             reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: default.reduceTransparency,
+            appLock = (prefs[Keys.APP_LOCK] ?: default.appLock) && prefs[Keys.PIN_HASH] != null,
         )
     }
 
@@ -72,6 +76,27 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setReduceTransparency(value : Boolean) {
         dataStore.edit { it[Keys.REDUCE_TRANSPARENCY] = value }
+    }
+
+    // Liga o bloqueio com um PIN novo (ou muda o PIN). Guarda só o hash.
+    suspend fun setPin(pin : String) {
+        require(PinHash.isValid(pin))
+        dataStore.edit { prefs ->
+            prefs[Keys.PIN_HASH] = PinHash.create(pin)
+            prefs[Keys.APP_LOCK] = true
+        }
+    }
+
+    suspend fun checkPin(pin : String) : Boolean {
+        return PinHash.matches(pin, dataStore.data.first()[Keys.PIN_HASH])
+    }
+
+    // Desligar o bloqueio apaga também o PIN.
+    suspend fun disableLock() {
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.PIN_HASH)
+            prefs[Keys.APP_LOCK] = false
+        }
     }
 
     companion object {

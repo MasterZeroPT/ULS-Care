@@ -2,7 +2,6 @@ package ipca.healthcode.ulscare
 
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -46,6 +45,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import ipca.healthcode.ulscare.ui.lock.LockView
+import ipca.healthcode.ulscare.ui.lock.PinSetupView
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
@@ -65,7 +70,7 @@ import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.welcome.WelcomeView
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState : Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -73,9 +78,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appViewModel : AppViewModel = hiltViewModel()
             val settings by appViewModel.settings.collectAsState()
+            val locked by appViewModel.locked.collectAsState()
+
+            // volta a pedir o desbloqueio depois de 5 minutos fora da app
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { appViewModel.onLeaveApp() }
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { appViewModel.onReturnToApp() }
 
             // enquanto o DataStore não é lido, só o fundo (evita abrir no ecrã errado)
-            settings?.let { current ->
+            val current = settings
+            if (current != null && locked != null) {
                 ULSCareTheme(settings = current) {
                     // ícones da barra de estado escuros no tema claro e claros no escuro
                     val dark = Uls.colors.isDark
@@ -88,7 +99,16 @@ class MainActivity : ComponentActivity() {
                                 else SystemBarStyle.light(transparent, transparent)
                         )
                     }
-                    ULSCareApp(current)
+                    Box(Modifier.fillMaxSize()) {
+                        // por baixo do bloqueio a app fica escondida também para o TalkBack
+                        ULSCareApp(
+                            current,
+                            modifier = if (locked == true) Modifier.clearAndSetSemantics {} else Modifier
+                        )
+                        AnimatedVisibility(visible = locked == true, enter = fadeIn(), exit = fadeOut(tween(250))) {
+                            LockView(name = current.name, onUnlocked = appViewModel::unlock)
+                        }
+                    }
                 }
             }
         }
@@ -96,7 +116,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun ULSCareApp(settings : UserSettings) {
+fun ULSCareApp(settings : UserSettings, modifier : Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
@@ -113,7 +133,7 @@ fun ULSCareApp(settings : UserSettings) {
     val dockHeight = (if (settings.profile.hasDockQuestion) 160.dp else 96.dp) +
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Box(Modifier.fillMaxSize().background(Uls.colors.bg)) {
+    Box(modifier.fillMaxSize().background(Uls.colors.bg)) {
         // tudo o que fica por trás do vidro da doca
         Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
             NavHost(
@@ -157,7 +177,14 @@ fun ULSCareApp(settings : UserSettings) {
                         onClose = { navController.popBackStack() },
                         onProfileChanged = { profile -> navController.goHome(profile) },
                         onLogin = { navController.navigate(Screen.Login.route) },
-                        onRegister = { navController.navigate(Screen.Register.route) }
+                        onRegister = { navController.navigate(Screen.Register.route) },
+                        onSetPin = { navController.navigate(Screen.PinSetup.route) }
+                    )
+                }
+                composable(route = Screen.PinSetup.route) {
+                    PinSetupView(
+                        onBack = { navController.popBackStack() },
+                        onDone = { navController.popBackStack() }
                     )
                 }
                 Tab.entries.forEach { tab ->
@@ -210,6 +237,7 @@ sealed class Screen(val route : String) {
     object Register : Screen("register")
     object Recover : Screen("recover")
     object Settings : Screen("settings")
+    object PinSetup : Screen("pin_setup")
 }
 
 // Vai para o início do perfil e limpa a pilha (depois do arranque, de entrar ou de mudar de perfil).

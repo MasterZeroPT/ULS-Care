@@ -77,4 +77,16 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.ESCURO, settings.themeMode)
         assertTrue(settings.largeText)
     }
+
+    @Test
+    fun bloqueioComPinVemDesligadoELigaSoComPin() = runBlocking {
+        assertFalse(repository.settings.first().appLock)
+        repository.setPin("2580")
+        assertTrue(repository.settings.first().appLock)
+        assertTrue(repository.checkPin("2580"))
+        assertFalse(repository.checkPin("0852"))
+        repository.disableLock()
+        assertFalse(repository.settings.first().appLock)
+        assertFalse(repository.checkPin("2580"))
+    }
 }

@@ -41,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     fun setLargeText(value : Boolean) = viewModelScope.launch { settingsRepository.setLargeText(value) }
     fun setReadAloud(value : Boolean) = viewModelScope.launch { settingsRepository.setReadAloud(value) }
     fun setReduceTransparency(value : Boolean) = viewModelScope.launch { settingsRepository.setReduceTransparency(value) }
+    fun disableLock() = viewModelScope.launch { settingsRepository.disableLock() }
 
     // Sair da conta não apaga nada do telemóvel: o MVP local continua a funcionar.
     fun logout() {

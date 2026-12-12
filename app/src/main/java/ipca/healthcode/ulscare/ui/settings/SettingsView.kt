@@ -46,6 +46,7 @@ fun SettingsView(
     onProfileChanged : (Profile) -> Unit = {},
     onLogin : () -> Unit = {},
     onRegister : () -> Unit = {},
+    onSetPin : () -> Unit = {},
 ) {
     val viewModel : SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -134,6 +135,21 @@ fun SettingsView(
                 checked = settings.reduceTransparency,
                 onCheckedChange = viewModel::setReduceTransparency
             )
+        }
+
+        SectionHeader("Segurança")
+        GroupedList {
+            // ligar pede logo um PIN novo; desligar apaga o PIN
+            ToggleRow(
+                title = "Bloquear a app",
+                subtitle = "Pede a impressão digital ou um PIN de 4 algarismos ao abrir",
+                checked = settings.appLock,
+                onCheckedChange = { on -> if (on) onSetPin() else viewModel.disableLock() }
+            )
+            if (settings.appLock) {
+                RowDivider()
+                ListRow(title = "Mudar PIN", onClick = onSetPin)
+            }
         }
 
         SectionHeader("Conta e partilha")

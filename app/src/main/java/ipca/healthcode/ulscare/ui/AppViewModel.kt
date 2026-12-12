@@ -1,13 +1,17 @@
 package ipca.healthcode.ulscare.ui
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 // Estado de toda a app: perfil, tema e letra. É null até o DataStore ser lido,
@@ -19,4 +23,36 @@ class AppViewModel @Inject constructor(
 
     val settings : StateFlow<UserSettings?> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Bloqueio: ao abrir a app e ao voltar depois de 5 minutos fora dela.
+    // Entre esses momentos a sessão fica aberta (não pede o PIN a cada toque).
+    private val _locked = MutableStateFlow<Boolean?>(null)
+    val locked : StateFlow<Boolean?> = _locked
+    private var leftAt : Long? = null
+
+    init {
+        viewModelScope.launch {
+            _locked.value = settingsRepository.settings.first().appLock
+        }
+    }
+
+    fun unlock() {
+        _locked.value = false
+    }
+
+    fun onLeaveApp() {
+        leftAt = SystemClock.elapsedRealtime()
+    }
+
+    fun onReturnToApp() {
+        val left = leftAt ?: return
+        leftAt = null
+        if (settings.value?.appLock == true && SystemClock.elapsedRealtime() - left > RELOCK_AFTER_MS) {
+            _locked.value = true
+        }
+    }
+
+    companion object {
+        const val RELOCK_AFTER_MS = 5 * 60 * 1000L
+    }
 }

@@ -16,6 +16,8 @@ data class UserSettings(
     val largeText : Boolean = false,
     val readAloud : Boolean = true,
     val reduceTransparency : Boolean = false,
+    // desbloqueio por impressão digital ou PIN: desligado até a pessoa o ligar nas Definições
+    val appLock : Boolean = false,
 ) {
     // «Ricardo» -> «R», «D. Maria» -> «DM»
     val initials : String
