@@ -1,41 +1,50 @@
 package ipca.healthcode.ulscare.ui.settings
 
 import androidx.lifecycle.ViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.firestore.firestore
-import ipca.healthcode.ulscare.models.User
-import ipca.healthcode.ulscare.models.UserProfile
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import ipca.healthcode.ulscare.models.Profile
+import ipca.healthcode.ulscare.models.ThemeMode
+import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.repositories.LoginRepository
+import ipca.healthcode.ulscare.repositories.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class SettingsViewState(
-    val profile : UserProfile = UserProfile.SENIOR
+    val settings : UserSettings = UserSettings(),
+    val accountEmail : String? = null,
 )
 
-class SettingsViewModel : ViewModel() {
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository : SettingsRepository,
+    private val loginRepository : LoginRepository
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsViewState())
-    val uiState : StateFlow<SettingsViewState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(SettingsViewState(accountEmail = loginRepository.currentEmail))
+    val uiState : StateFlow<SettingsViewState> = _uiState
 
-    fun fetchProfile() {
-        val currentUser = Firebase.auth.currentUser ?: return
-        Firebase.firestore.collection("users").document(currentUser.uid).get()
-            .addOnSuccessListener { doc ->
-                val profile = doc.toObject(User::class.java)?.profile
-                    ?.let { p -> UserProfile.entries.find { it.name == p } }
-                    ?: UserProfile.SENIOR
-                _uiState.value = _uiState.value.copy(profile = profile)
-            }
+    init {
+        settingsRepository.settings.onEach { settings ->
+            _uiState.value = _uiState.value.copy(settings = settings)
+        }.launchIn(viewModelScope)
     }
 
-    // O perfil muda a forma das explicações (sénior, adulto, pais de uma criança)
-    fun setProfile(profile : UserProfile) {
-        val currentUser = Firebase.auth.currentUser ?: return
-        _uiState.value = _uiState.value.copy(profile = profile)
-        Firebase.firestore.collection("users").document(currentUser.uid)
-            .set(mapOf("profile" to profile.name), SetOptions.merge())
+    fun setProfile(profile : Profile) = viewModelScope.launch { settingsRepository.setProfile(profile) }
+    fun setName(name : String) = viewModelScope.launch { settingsRepository.setName(name) }
+    fun setThemeMode(mode : ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    fun setLargeText(value : Boolean) = viewModelScope.launch { settingsRepository.setLargeText(value) }
+    fun setReadAloud(value : Boolean) = viewModelScope.launch { settingsRepository.setReadAloud(value) }
+    fun setReduceTransparency(value : Boolean) = viewModelScope.launch { settingsRepository.setReduceTransparency(value) }
+
+    // Sair da conta não apaga nada do telemóvel: o MVP local continua a funcionar.
+    fun logout() {
+        loginRepository.logout()
+        _uiState.value = _uiState.value.copy(accountEmail = null)
     }
 }

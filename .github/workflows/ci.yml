@@ -1,0 +1,38 @@
+# Em cada Pull Request: testes unitários e APK de debug para o grupo experimentar.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # O google-services.json não está no git. Vem do segredo GOOGLE_SERVICES_JSON;
+      # sem o segredo usa-se um ficheiro de exemplo (a app compila, mas sem Firebase).
+      - name: google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: sh .github/scripts/google-services.sh
+
+      - name: Testes unitários
+        run: chmod +x gradlew && ./gradlew --console=plain unitTests
+
+      - name: APK de debug
+        run: ./gradlew --console=plain assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ULS-Care-debug
+          path: app/build/outputs/apk/debug/app-debug.apk

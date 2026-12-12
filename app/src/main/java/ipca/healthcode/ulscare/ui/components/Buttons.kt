@@ -1,0 +1,237 @@
+package ipca.healthcode.ulscare.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import ipca.healthcode.ulscare.ui.theme.Uls
+
+// Cápsula (botões com texto): «botões e etiquetas com texto são cápsulas perfeitas».
+val Capsule = RoundedCornerShape(percent = 50)
+
+// Toque: o botão afunda um pouco e volta com mola, como no mockup.
+@Composable
+fun Modifier.pressable(
+    onClick : () -> Unit,
+    enabled : Boolean = true,
+    role : Role = Role.Button,
+    pressedScale : Float = 0.97f,
+) : Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "press"
+    )
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            role = role,
+            onClick = onClick
+        )
+}
+
+@Composable
+fun PrimaryButton(
+    text : String,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+    @DrawableRes icon : Int? = null,
+    enabled : Boolean = true,
+    isLoading : Boolean = false,
+) {
+    val colors = Uls.colors
+    val alpha = if (enabled) 1f else 0.45f
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = Uls.metrics.controlHeight)
+            .graphicsLayer { this.alpha = alpha }
+            .shadow(
+                elevation = if (enabled) 10.dp else 0.dp,
+                shape = Capsule,
+                ambientColor = colors.accent.copy(alpha = 0.5f),
+                spotColor = colors.accent.copy(alpha = 0.5f)
+            )
+            .clip(Capsule)
+            .background(
+                Brush.verticalGradient(
+                    listOf(lerp(colors.accent, Color.White, 0.10f), colors.accent)
+                )
+            )
+            .pressable(onClick = onClick, enabled = enabled && !isLoading)
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                color = colors.onAccent,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+        } else if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = Uls.type.button, color = colors.onAccent, textAlign = TextAlign.Center)
+    }
+}
+
+// Botão secundário: cápsula cinzenta, como «Adiar 30 min» / «Não tomei».
+@Composable
+fun SecondaryButton(
+    text : String,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+    @DrawableRes icon : Int? = null,
+    enabled : Boolean = true,
+    tint : Color? = null,
+) {
+    val colors = Uls.colors
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = Uls.metrics.controlHeight)
+            .clip(Capsule)
+            .background(if (colors.isDark) colors.surface2 else colors.fill)
+            .pressable(onClick = onClick, enabled = enabled)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val color = tint ?: colors.ink
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = Uls.type.button, color = color, textAlign = TextAlign.Center)
+    }
+}
+
+// Ligação de texto (ex.: «Esqueci-me da palavra-passe»), com alvo de toque ≥ 48 dp.
+@Composable
+fun TextButtonLink(
+    text : String,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+    color : Color? = null,
+) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(Capsule)
+            .pressable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = Uls.type.bodyStrong, color = color ?: Uls.colors.accent, textAlign = TextAlign.Center)
+    }
+}
+
+// Botão redondo de vidro (← voltar, ✕ fechar, ✓ guardar, «+»).
+@Composable
+fun GlassIconButton(
+    @DrawableRes icon : Int,
+    contentDescription : String,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+    size : Dp = 48.dp,
+    iconSize : Dp = 20.dp,
+    tint : Color? = null,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .glass(CircleShape, strong = true)
+            .clip(CircleShape)
+            .pressable(onClick = onClick, pressedScale = 0.92f),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = contentDescription,
+            tint = tint ?: Uls.colors.ink,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+// Seletor de opções em cápsula (ex.: Automático / Claro / Escuro).
+@Composable
+fun <T> SegmentedPicker(
+    options : List<T>,
+    selected : T,
+    label : (T) -> String,
+    onSelect : (T) -> Unit,
+    modifier : Modifier = Modifier,
+) {
+    val colors = Uls.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(Capsule)
+            .background(colors.fill)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(Capsule)
+                    .background(if (isSelected) colors.surface else Color.Transparent)
+                    .pressable(onClick = { onSelect(option) }, role = Role.RadioButton),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label(option),
+                    style = if (isSelected) Uls.type.bodyStrong else Uls.type.body,
+                    color = if (isSelected) colors.ink else colors.ink2,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}

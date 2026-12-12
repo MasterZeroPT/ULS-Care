@@ -8,7 +8,7 @@ import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.initialize
 
-// O Firebase AI Logic (Gemini) só aceita pedidos com um token do App Check.
+// O Firestore (Extensão D01) só aceita pedidos com um token do App Check (RNF08).
 // Em debug (emulador) o token aparece no Logcat ("DebugAppCheckProvider") e tem de ser
 // registado na consola: App Check > Apps > Gerir tokens de depuração.
 fun installAppCheck(context : Context) {

@@ -1,0 +1,85 @@
+package ipca.healthcode.ulscare.repositories
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import ipca.healthcode.ulscare.models.Profile
+import ipca.healthcode.ulscare.models.ThemeMode
+import ipca.healthcode.ulscare.models.UserSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+// Preferências do MVP local, guardadas só no telemóvel com o DataStore
+// (developer.android.com/topic/libraries/architecture/datastore).
+@Singleton
+class SettingsRepository @Inject constructor(
+    private val dataStore : DataStore<Preferences>
+) {
+    private object Keys {
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val PROFILE = stringPreferencesKey("profile")
+        val NAME = stringPreferencesKey("name")
+        val THEME = stringPreferencesKey("theme")
+        val LARGE_TEXT = booleanPreferencesKey("large_text")
+        val READ_ALOUD = booleanPreferencesKey("read_aloud")
+        val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+    }
+
+    val settings : Flow<UserSettings> = dataStore.data.map { prefs ->
+        val default = UserSettings()
+        UserSettings(
+            onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: default.onboardingDone,
+            profile = Profile.fromName(prefs[Keys.PROFILE]) ?: default.profile,
+            name = prefs[Keys.NAME] ?: default.name,
+            themeMode = ThemeMode.entries.find { it.name == prefs[Keys.THEME] } ?: default.themeMode,
+            largeText = prefs[Keys.LARGE_TEXT] ?: default.largeText,
+            readAloud = prefs[Keys.READ_ALOUD] ?: default.readAloud,
+            reduceTransparency = prefs[Keys.REDUCE_TRANSPARENCY] ?: default.reduceTransparency,
+        )
+    }
+
+    suspend fun finishOnboarding(profile : Profile, name : String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.PROFILE] = profile.name
+            prefs[Keys.NAME] = cleanName(name)
+            prefs[Keys.ONBOARDING_DONE] = true
+        }
+    }
+
+    suspend fun setProfile(profile : Profile) {
+        dataStore.edit { it[Keys.PROFILE] = profile.name }
+    }
+
+    suspend fun setName(name : String) {
+        dataStore.edit { it[Keys.NAME] = cleanName(name) }
+    }
+
+    suspend fun setThemeMode(mode : ThemeMode) {
+        dataStore.edit { it[Keys.THEME] = mode.name }
+    }
+
+    suspend fun setLargeText(value : Boolean) {
+        dataStore.edit { it[Keys.LARGE_TEXT] = value }
+    }
+
+    suspend fun setReadAloud(value : Boolean) {
+        dataStore.edit { it[Keys.READ_ALOUD] = value }
+    }
+
+    suspend fun setReduceTransparency(value : Boolean) {
+        dataStore.edit { it[Keys.REDUCE_TRANSPARENCY] = value }
+    }
+
+    companion object {
+        const val NAME_MAX = 20
+
+        // Só um nome curto ou alcunha: sem espaços a mais e no máximo 20 letras.
+        fun cleanName(name : String) : String {
+            return name.trim().replace(Regex("\\s+"), " ").take(NAME_MAX)
+        }
+    }
+}

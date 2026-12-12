@@ -1,306 +1,260 @@
 package ipca.healthcode.ulscare
 
-import ipca.healthcode.ulscare.ui.prescription.PrescriptionView
-import ipca.healthcode.ulscare.ui.scan.ScanView
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import ipca.healthcode.ulscare.reminders.ReminderReceiver
-import ipca.healthcode.ulscare.ui.care.CareView
-import ipca.healthcode.ulscare.ui.care.QuestionsView
-import ipca.healthcode.ulscare.ui.caregiver.CaregiverView
-import ipca.healthcode.ulscare.ui.components.MyBottomBar
-import ipca.healthcode.ulscare.ui.components.MyTopBar
-import ipca.healthcode.ulscare.ui.help.HelpView
-import ipca.healthcode.ulscare.ui.home.HomeView
-import ipca.healthcode.ulscare.ui.learn.LearnView
-import ipca.healthcode.ulscare.ui.learn.LessonView
+import dagger.hilt.android.AndroidEntryPoint
+import ipca.healthcode.ulscare.models.Profile
+import ipca.healthcode.ulscare.models.Tab
+import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.ui.AppViewModel
+import ipca.healthcode.ulscare.ui.components.Dock
+import ipca.healthcode.ulscare.ui.components.LocalBackdrop
+import ipca.healthcode.ulscare.ui.components.PlusMenu
+import ipca.healthcode.ulscare.ui.components.backdropSource
+import ipca.healthcode.ulscare.ui.components.rememberBackdrop
+import ipca.healthcode.ulscare.ui.home.TabView
 import ipca.healthcode.ulscare.ui.login.LoginView
-import ipca.healthcode.ulscare.ui.medication.AddMedicationView
-import ipca.healthcode.ulscare.ui.medication.MedicationDetailView
-import ipca.healthcode.ulscare.ui.medication.MedicationsView
+import ipca.healthcode.ulscare.ui.login.RecoverView
+import ipca.healthcode.ulscare.ui.login.RegisterView
 import ipca.healthcode.ulscare.ui.settings.SettingsView
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
+import ipca.healthcode.ulscare.ui.theme.Uls
+import ipca.healthcode.ulscare.ui.welcome.WelcomeView
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState : Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
-        installAppCheck(this)
-        Speaker.init(this)
-        ReminderReceiver.createChannel(this)
-
-        val preferences = getSharedPreferences("settings", MODE_PRIVATE)
-
         setContent {
-            val navController = rememberNavController()
-            var title by remember { mutableStateOf("ULS Care") }
-            var subtitle by remember { mutableStateOf("") }
-            var isBaseScreen by remember { mutableStateOf(true) }
-            var showBars by remember { mutableStateOf(true) }
-            var screenText by remember { mutableStateOf("") }
-            var bigText by remember { mutableStateOf(preferences.getBoolean("bigText", false)) }
-            var personName by remember { mutableStateOf(Firebase.auth.currentUser?.displayName ?: "") }
+            val appViewModel : AppViewModel = hiltViewModel()
+            val settings by appViewModel.settings.collectAsState()
 
-            val notificationPermission = rememberLauncherForActivityResult(
-                ActivityResultContracts.RequestPermission()
-            ) { }
-
-            LaunchedEffect(Unit) {
-                val currentUser = Firebase.auth.currentUser
-                if (currentUser != null) {
-                    navController.navigate(Screen.Home.route)
-                } else {
-                    navController.navigate(Screen.Login.route)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
-
-            val toggleBigText = {
-                bigText = !bigText
-                preferences.edit().putBoolean("bigText", bigText).apply()
-            }
-
-            ULSCareTheme(bigText = bigText) {
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    topBar = {
-                        if (showBars) {
-                            MyTopBar(
-                                navController = navController,
-                                title = title,
-                                subtitle = subtitle,
-                                personName = personName,
-                                isBaseScreen = isBaseScreen,
-                                onListen = { Speaker.speak("$title. $subtitle. $screenText") },
-                                onBigText = toggleBigText,
-                                actions = {
-                                    IconButton(
-                                        onClick = {
-                                            navController.navigate(Screen.Settings.route)
-                                        }
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_settings),
-                                            contentDescription = "Definições"
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    },
-                    bottomBar = {
-                        if (showBars) {
-                            MyBottomBar(navController = navController)
-                        }
+            // enquanto o DataStore não é lido, só o fundo (evita abrir no ecrã errado)
+            settings?.let { current ->
+                ULSCareTheme(settings = current) {
+                    // ícones da barra de estado escuros no tema claro e claros no escuro
+                    val dark = Uls.colors.isDark
+                    LaunchedEffect(dark) {
+                        val transparent = android.graphics.Color.TRANSPARENT
+                        enableEdgeToEdge(
+                            statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                                else SystemBarStyle.light(transparent, transparent),
+                            navigationBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                                else SystemBarStyle.light(transparent, transparent)
+                        )
                     }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = Screen.Home.route,
-                        modifier = Modifier.padding(innerPadding)
-                    ) {
-                        composable(Screen.Login.route) {
-                            showBars = false
-                            LoginView(navController = navController)
-                        }
-                        composable(Screen.Home.route) {
-                            // o nome pode ter mudado (conta acabada de criar ou outra sessão)
-                            personName = Firebase.auth.currentUser?.displayName ?: ""
-                            showBars = true
-                            isBaseScreen = true
-                            title = "${greeting()}${if (personName.isNotEmpty()) ", $personName" else ""}."
-                            subtitle = "Vamos cuidar de si, um passo de cada vez."
-                            HomeView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Medications.route) {
-                            showBars = true
-                            isBaseScreen = true
-                            title = "As minhas caixas"
-                            subtitle = "Reconheça a embalagem. Confirme o nome."
-                            MedicationsView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.PatientMedications.route) { backStackEntry ->
-                            val patientId = backStackEntry.arguments?.getString("patientId")!!
-                            val patientName = backStackEntry.arguments?.getString("patientName") ?: ""
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Caixas de $patientName"
-                            subtitle = "Acompanhamento autorizado pelo utente."
-                            MedicationsView(
-                                navController = navController,
-                                patientId = patientId,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.AddMedication.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Adicionar uma caixa"
-                            subtitle = "Copie as indicações que recebeu."
-                            screenText = "A fotografia ajuda a reconhecer a caixa. Os campos devem ser confirmados por si."
-                            AddMedicationView(navController = navController)
-                        }
-                        composable(Screen.Scan.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Confirmar a caixa"
-                            subtitle = "Aponte ao código quadrado da embalagem."
-                            ScanView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Prescription.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Fotografar receita"
-                            subtitle = "A fotografia nunca sai do telemóvel."
-                            PrescriptionView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.MedicationDetail.route) { backStackEntry ->
-                            val patientId = backStackEntry.arguments?.getString("patientId")!!
-                            val medicationId = backStackEntry.arguments?.getString("medicationId")!!
-                            showBars = true
-                            isBaseScreen = false
-                            title = "O meu medicamento"
-                            subtitle = "Informação introduzida por si ou pelo cuidador."
-                            MedicationDetailView(
-                                navController = navController,
-                                patientId = patientId,
-                                medicationId = medicationId,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Care.route) {
-                            showBars = true
-                            isBaseScreen = true
-                            title = "Os meus cuidados"
-                            subtitle = "Preparar, perguntar e regressar a casa."
-                            screenText = "Em que momento está? Vou à consulta. Vou ser operado. Vou para casa. Quero evitar quedas. Sou cuidador."
-                            CareView(navController = navController)
-                        }
-                        composable(Screen.Questions.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Preparar a consulta"
-                            subtitle = "Uma pergunta de cada vez."
-                            QuestionsView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Learn.route) {
-                            showBars = true
-                            isBaseScreen = true
-                            title = "Aprender a cuidar"
-                            subtitle = "Informação simples, para ouvir e ver."
-                            LearnView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Lesson.route) { backStackEntry ->
-                            val lessonId = backStackEntry.arguments?.getString("lessonId")!!
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Uma dica em 1 minuto"
-                            subtitle = "Para cuidar com mais segurança."
-                            LessonView(
-                                lessonId = lessonId,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Help.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Preciso de ajuda"
-                            subtitle = "Escolha o contacto de que precisa."
-                            screenText = "112, emergência. SNS 24, 808 24 24 24. Gabinete do Cidadão da sua unidade."
-                            HelpView()
-                        }
-                        composable(Screen.Caregiver.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Apoiar quem cuida"
-                            subtitle = "Partilhar e acompanhar com autorização."
-                            CaregiverView(
-                                navController = navController,
-                                onScreenText = { screenText = it }
-                            )
-                        }
-                        composable(Screen.Settings.route) {
-                            showBars = true
-                            isBaseScreen = false
-                            title = "Usar à minha maneira"
-                            subtitle = "Ajuste a leitura e o som."
-                            screenText = "Pode usar letra maior e ouvir cada ecrã."
-                            SettingsView(
-                                navController = navController,
-                                bigText = bigText,
-                                onBigText = toggleBigText
-                            )
-                        }
-                    }
+                    ULSCareApp(current)
                 }
             }
         }
     }
+}
 
-    override fun onDestroy() {
-        Speaker.shutdown()
-        super.onDestroy()
+@Composable
+fun ULSCareApp(settings : UserSettings) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val route = backStackEntry?.destination?.route
+    val currentTab = Tab.fromRoute(route)
+    val isBaseScreen = currentTab != null && currentTab in settings.profile.tabs
+    var plusOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val backdrop = rememberBackdrop()
+
+    // destino inicial: o primeiro arranque pede o perfil; depois abre logo no início do perfil
+    val startDestination = remember {
+        if (settings.onboardingDone) settings.profile.homeRoute else Screen.Welcome.route
+    }
+    val dockHeight = (if (settings.profile.hasDockQuestion) 160.dp else 96.dp) +
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Box(Modifier.fillMaxSize().background(Uls.colors.bg)) {
+        // tudo o que fica por trás do vidro da doca
+        Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                enterTransition = { enterFor(this) },
+                exitTransition = { exitFor(this) },
+                popEnterTransition = { popEnterFor(this) },
+                popExitTransition = { popExitFor(this) },
+            ) {
+                composable(route = Screen.Welcome.route) {
+                    WelcomeView(
+                        onContinue = { profile -> navController.goHome(profile) },
+                        onLogin = { navController.navigate(Screen.Login.route) }
+                    )
+                }
+                composable(route = Screen.Login.route) {
+                    LoginView(
+                        onBack = { navController.popBackStack() },
+                        onSuccess = { profile -> navController.goHome(profile) },
+                        onForgot = { navController.navigate(Screen.Recover.route) },
+                        onRegister = { navController.navigate(Screen.Register.route) },
+                        onWithoutAccount = { navController.popBackStack() }
+                    )
+                }
+                composable(route = Screen.Register.route) {
+                    RegisterView(
+                        onBack = { navController.popBackStack() },
+                        onSuccess = { profile -> navController.goHome(profile) }
+                    )
+                }
+                composable(route = Screen.Recover.route) {
+                    RecoverView(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Screen.Settings.route,
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) {
+                    SettingsView(
+                        onClose = { navController.popBackStack() },
+                        onProfileChanged = { profile -> navController.goHome(profile) },
+                        onLogin = { navController.navigate(Screen.Login.route) },
+                        onRegister = { navController.navigate(Screen.Register.route) }
+                    )
+                }
+                Tab.entries.forEach { tab ->
+                    composable(route = tab.route) {
+                        TabView(
+                            tab = tab,
+                            settings = settings,
+                            bottomPadding = dockHeight,
+                            onSearch = { Toast.makeText(context, "A pesquisa chega na próxima fase.", Toast.LENGTH_SHORT).show() },
+                            onProfile = { navController.navigate(Screen.Settings.route) }
+                        )
+                    }
+                }
+            }
+        }
+
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            AnimatedVisibility(
+                visible = isBaseScreen,
+                enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 400f)) { it } + fadeIn(),
+                exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.BottomCenter)
+            ) {
+                Dock(
+                    tabs = settings.profile.tabs,
+                    current = currentTab,
+                    onTab = { tab -> navController.goToTab(tab, settings.profile) },
+                    showQuestion = settings.profile.hasDockQuestion,
+                    questionHint = if (settings.profile == Profile.SENIOR) "Fazer uma pergunta" else "Pergunte sobre os seus medicamentos",
+                    onQuestion = { Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show() },
+                    showPlus = settings.profile != Profile.CRIANCA,
+                    onPlus = { plusOpen = true }
+                )
+            }
+            PlusMenu(
+                visible = plusOpen && isBaseScreen,
+                onDismiss = { plusOpen = false },
+                onAction = { action ->
+                    plusOpen = false
+                    Toast.makeText(context, "«${action.label}» chega na próxima fase.", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
     }
 }
 
-sealed class Screen(val route: String) {
+sealed class Screen(val route : String) {
+    object Welcome : Screen("welcome")
     object Login : Screen("login")
-    object Home : Screen("home")
-    object Medications : Screen("medications")
-    object PatientMedications : Screen("patient_medications/{patientId}/{patientName}")
-    object AddMedication : Screen("add_medication")
-    object MedicationDetail : Screen("medication_detail/{patientId}/{medicationId}")
-    object Care : Screen("care")
-    object Questions : Screen("questions")
-    object Learn : Screen("learn")
-    object Lesson : Screen("lesson/{lessonId}")
-    object Help : Screen("help")
-    object Caregiver : Screen("caregiver")
+    object Register : Screen("register")
+    object Recover : Screen("recover")
     object Settings : Screen("settings")
-    object Scan : Screen("scan")
-    object Prescription : Screen("prescription")
 }
+
+// Vai para o início do perfil e limpa a pilha (depois do arranque, de entrar ou de mudar de perfil).
+fun NavHostController.goHome(profile : Profile) {
+    navigate(profile.homeRoute) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
+// Troca de separador sem empilhar ecrãs, guardando o estado de cada um.
+fun NavHostController.goToTab(tab : Tab, profile : Profile) {
+    navigate(tab.route) {
+        popUpTo(profile.homeRoute) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+// Curvas do iOS usadas no mockup: cubic-bezier(0.32, 0.72, 0, 1).
+private val IosEase = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private const val PUSH_MS = 420
+
+private fun isTabSwitch(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : Boolean {
+    return Tab.fromRoute(scope.initialState.destination.route) != null &&
+            Tab.fromRoute(scope.targetState.destination.route) != null
+}
+
+// Separadores: troca suave. Outros ecrãs: o novo entra da direita e o antigo recua e escurece.
+private fun enterFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : EnterTransition =
+    if (isTabSwitch(scope)) fadeIn(tween(220))
+    else slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+
+private fun exitFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : ExitTransition =
+    if (isTabSwitch(scope)) fadeOut(tween(160))
+    else slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeOut(tween(PUSH_MS), targetAlpha = 0.6f)
+
+private fun popEnterFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : EnterTransition =
+    if (isTabSwitch(scope)) fadeIn(tween(220))
+    else slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeIn(tween(PUSH_MS), initialAlpha = 0.6f)
+
+private fun popExitFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : ExitTransition =
+    if (isTabSwitch(scope)) fadeOut(tween(160))
+    else slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+
+// Folhas (Definições): sobem de baixo.
+private val sheetEnter = slideInVertically(tween(PUSH_MS, easing = IosEase)) { it }
+private val sheetExit = slideOutVertically(tween(320, easing = IosEase)) { it }
