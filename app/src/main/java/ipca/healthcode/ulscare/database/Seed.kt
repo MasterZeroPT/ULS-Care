@@ -173,26 +173,4 @@ object Seed {
         ChecklistItem(ChecklistItem.LIST_FALLS, "shoes", true),
         ChecklistItem(ChecklistItem.LIST_FALLS, "rails", true),
     )
-
-    // Dados de demonstração locais para visualização dos perfis Sénior, Criança e Cuidador (fluxos completos nas Fases 4–6).
-    data class SeniorMedDemo(val name : String, val strength : String, val time : String, val dose : String, val days : Int, val colorHex : Long)
-    val seniorMeds = listOf(
-        SeniorMedDemo("Metformina", "850 mg", "20:00", "1 comprimido ao jantar", 6, 0xFF1A5F54L),
-        SeniorMedDemo("Losartan de potássio", "50 mg", "08:00", "1 comprimido de manhã", 26, 0xFFB06D22L),
-        SeniorMedDemo("Paracetamol", "500 mg", "Se precisar", "1 comprimido se dor ou febre", 14, 0xFF2B6699L),
-    )
-
-    data class KidMissionDemo(val title : String, val stars : Int, val done : Boolean)
-    val kidMissions = listOf(
-        KidMissionDemo("Tomar o xarope da manhã sem pressa", 2, true),
-        KidMissionDemo("Beber um copo de água depois do comprimido", 1, true),
-        KidMissionDemo("Contar aos pais como te sentes hoje", 2, false),
-    )
-    val kidMedals = listOf("Super Toma", "Corajoso", "Amigo da Água", "Campeão ULS")
-
-    data class CarePatientDemo(val name : String, val relation : String, val progress : String, val alert : String?)
-    val carePatients = listOf(
-        CarePatientDemo("D. Maria", "Mãe · Perfil Sénior", "2/3 tomas hoje", null),
-        CarePatientDemo("Ricardo", "Irmão · Perfil Adulto", "1/3 tomas hoje", "Metformina acaba em 6 dias"),
-    )
 }
