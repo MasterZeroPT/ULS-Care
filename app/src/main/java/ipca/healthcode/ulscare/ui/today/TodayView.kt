@@ -1,0 +1,704 @@
+package ipca.healthcode.ulscare.ui.today
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import ipca.healthcode.ulscare.LOCALE_PT
+import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
+import ipca.healthcode.ulscare.models.DoseOccurrence
+import ipca.healthcode.ulscare.models.IntakeStatus
+import ipca.healthcode.ulscare.models.Medication
+import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.toHeaderDate
+import ipca.healthcode.ulscare.toMinutesOfDay
+import ipca.healthcode.ulscare.ui.components.AdherenceRing
+import ipca.healthcode.ulscare.ui.components.EmptyState
+import ipca.healthcode.ulscare.ui.components.GlassPill
+import ipca.healthcode.ulscare.ui.components.GroupedList
+import ipca.healthcode.ulscare.ui.components.MedBoxArt
+import ipca.healthcode.ulscare.ui.components.MonthCalendarSheet
+import ipca.healthcode.ulscare.ui.components.PrimaryButton
+import ipca.healthcode.ulscare.ui.components.RowDivider
+import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.SecondaryButton
+import ipca.healthcode.ulscare.ui.components.SectionHeaderWithLink
+import ipca.healthcode.ulscare.ui.components.SegmentedBar
+import ipca.healthcode.ulscare.ui.components.TextButtonLink
+import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
+import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.Uls
+import java.text.SimpleDateFormat
+import java.util.Date
+
+@Composable
+fun TodayView(
+    settings : UserSettings,
+    bottomPadding : Dp,
+    onSearch : () -> Unit,
+    onProfile : () -> Unit,
+    onHistory : () -> Unit,
+    onStock : () -> Unit,
+    onNotTaken : (medicationId : String, date : String, time : String) -> Unit,
+    onAppointment : () -> Unit,
+    onPlaces : () -> Unit,
+    onGuide : (String) -> Unit,
+) {
+    val viewModel : TodayViewModel = hiltViewModel()
+    val uiState by viewModel.uiState.collectAsState()
+    val colors = Uls.colors
+    var monthOpen by rememberSaveable { mutableStateOf(false) }
+    var monthOffset by rememberSaveable { mutableIntStateOf(0) }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+                .profileWash()
+                .verticalScroll(rememberScrollState())
+        ) {
+            ScreenHeader(
+                eyebrow = "Hoje",
+                subtitle = Date().toHeaderDate(),
+                initials = settings.initials,
+                onSearch = onSearch,
+                onProfile = onProfile,
+                onDateClick = { monthOpen = true }
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Uls.metrics.screenPadding)
+                    .padding(top = 28.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = uiState.greetingTitle,
+                    style = Uls.type.largeTitle,
+                    color = colors.ink,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                Spacer(Modifier.width(8.dp))
+                FixedTextSize {
+                    GlassPill(
+                        text = "Ouvir",
+                        icon = R.drawable.ph_speaker_high_fill,
+                        onClick = { Speaker.speak(buildTodaySpeech(uiState)) }
+                    )
+                }
+            }
+
+            if (!uiState.hasAnyMedication) {
+                EmptyState(
+                    icon = R.drawable.ph_pill_fill,
+                    title = "Ainda não tem caixas",
+                    text = "Toque em + para adicionar a sua primeira caixa. As tomas do dia aparecem aqui.",
+                    modifier = Modifier.padding(horizontal = Uls.metrics.screenPadding)
+                )
+            } else {
+                Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val todayRatio = if (uiState.todayTotal > 0) {
+                            uiState.todayDone.toFloat() / uiState.todayTotal
+                        } else 0f
+                        AdherenceRing(
+                            ratio = todayRatio,
+                            valueText = uiState.todayDone.toString(),
+                            unitText = "/${uiState.todayTotal}",
+                            caption = "Tomas hoje",
+                            startColor = colors.green,
+                            endColor = colors.accent,
+                            onClick = onHistory,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AdherenceRing(
+                            ratio = uiState.weekPct / 100f,
+                            valueText = uiState.weekPct.toString(),
+                            unitText = "%",
+                            caption = "Esta semana",
+                            startColor = colors.accent,
+                            endColor = colors.blue,
+                            onClick = onHistory,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AdherenceRing(
+                            ratio = (uiState.daysInHome / 30f).coerceIn(0f, 1f),
+                            valueText = uiState.daysInHome.toString(),
+                            unitText = "d",
+                            caption = "Em casa",
+                            startColor = colors.orange,
+                            endColor = colors.sun,
+                            onClick = onStock,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    uiState.nextDose?.let { dose ->
+                        DoseHeroCard(
+                            dose = dose,
+                            onTake = { viewModel.markTaken(dose) },
+                            onUndo = { viewModel.undoDose(dose) },
+                            onSnooze = { viewModel.snooze20Min(dose) },
+                            onNotTaken = { onNotTaken(dose.medication.id, dose.date, dose.time) },
+                        )
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    StackedTipCard(
+                        title = "Para o estômago não se queixar",
+                        body = uiState.nextDose?.medication?.instructions?.ifBlank {
+                            "Tome a Metformina a meio ou no fim do jantar, nunca em jejum."
+                        } ?: "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
+                        source = "Folheto oficial · revisto pela ULS-BE",
+                        onClick = { onGuide("metformina") }
+                    )
+
+                    if (uiState.todayDoses.isNotEmpty()) {
+                        SectionHeaderWithLink(
+                            title = "Hoje",
+                            linkLabel = "Registo",
+                            onLinkClick = onHistory
+                        )
+                        GroupedList {
+                            uiState.todayDoses.forEachIndexed { index, dose ->
+                                if (index > 0) RowDivider()
+                                TodayDoseRow(dose = dose, onClick = onHistory)
+                            }
+                        }
+                    }
+
+                    if (uiState.stockTiles.isNotEmpty()) {
+                        SectionHeaderWithLink(
+                            title = "Em casa",
+                            linkLabel = "Ver tudo",
+                            onLinkClick = onStock
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            uiState.stockTiles.forEach { med ->
+                                StockMetricTile(
+                                    medication = med,
+                                    onClick = onStock,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (uiState.stockTiles.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                    SectionHeaderWithLink(title = "A seguir")
+                    GroupedList {
+                        val apt = uiState.nextAppointment
+                        if (apt != null) {
+                            NextUpRow(
+                                icon = R.drawable.ph_calendar_dots_fill,
+                                iconTint = colors.blue,
+                                title = apt.title,
+                                subtitle = "${apt.dateText} · ${apt.timeText} · ${apt.place}",
+                                onClick = onAppointment
+                            )
+                        } else {
+                            NextUpRow(
+                                icon = R.drawable.ph_calendar_dots_fill,
+                                iconTint = colors.blue,
+                                title = "Sem consultas marcadas",
+                                subtitle = "Toque para registar uma consulta",
+                                onClick = onAppointment
+                            )
+                        }
+                        uiState.firstPlace?.let { place ->
+                            RowDivider(startIndent = 56.dp)
+                            NextUpRow(
+                                icon = R.drawable.ph_map_pin_fill,
+                                iconTint = colors.orange,
+                                title = place.rule,
+                                subtitle = "${place.trigger} · ${place.name}",
+                                onClick = onPlaces
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(bottomPadding + 16.dp))
+        }
+
+        MonthCalendarSheet(
+            visible = monthOpen,
+            monthOffset = monthOffset,
+            onMonthOffsetChange = { monthOffset = it },
+            summariesProvider = { year, month -> viewModel.monthGrid(year, month) },
+            onDismiss = { monthOpen = false }
+        )
+    }
+}
+
+@Composable
+private fun DoseHeroCard(
+    dose : DoseOccurrence,
+    onTake : () -> Unit,
+    onUndo : () -> Unit,
+    onSnooze : () -> Unit,
+    onNotTaken : () -> Unit,
+) {
+    val colors = Uls.colors
+    val intake = dose.intake
+    val isTaken = intake?.status == IntakeStatus.TOMADA
+    val isNotTaken = intake?.status == IntakeStatus.NAO_TOMADA || intake?.status == IntakeStatus.DUVIDA
+    val isSnoozed = !isTaken && !isNotTaken && dose.snoozedUntilMillis != null
+
+    val stateLabel = when {
+        isTaken -> "TOMADA"
+        isNotTaken -> "NÃO TOMADA"
+        isSnoozed -> "ADIADA 20 MIN"
+        else -> "PRÓXIMA TOMA"
+    }
+    val stateColor = when {
+        isTaken -> colors.green
+        isNotTaken -> colors.red
+        isSnoozed -> colors.ink2
+        else -> colors.orange
+    }
+    val badgeBg = when {
+        isTaken -> colors.greenTint
+        isNotTaken -> colors.redTint
+        isSnoozed -> colors.fill
+        else -> colors.orangeTint
+    }
+    val snoozedUntil = dose.snoozedUntilMillis
+    val displayTime = if (isSnoozed && snoozedUntil != null) {
+        SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(snoozedUntil))
+    } else {
+        dose.time
+    }
+    val momentLabel = dose.medication.moments.lastOrNull()?.let { "com o ${it.label.lowercase(LOCALE_PT)}" }
+        ?: "toma habitual"
+
+    UlsCard(shape = SquircleShape(26.dp), contentPadding = 20.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(22.dp).clip(CircleShape).background(badgeBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(if (isTaken) R.drawable.ph_check_bold else R.drawable.ph_pill_fill),
+                        contentDescription = null,
+                        tint = stateColor,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = stateLabel,
+                    style = Uls.type.caption.copy(fontSize = 13.sp, letterSpacing = 0.04.sp),
+                    color = stateColor
+                )
+            }
+            Text(momentLabel, style = Uls.type.foot, color = colors.ink3)
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = displayTime,
+                    style = Uls.type.display,
+                    color = colors.ink
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    buildAnnotatedString {
+                        append(dose.medication.activeIngredient.ifBlank { dose.medication.name })
+                        if (dose.medication.strength.isNotBlank()) {
+                            append(" ")
+                            withStyle(SpanStyle(color = colors.ink2, fontWeight = FontWeight.Medium)) {
+                                append(dose.medication.strength)
+                            }
+                        }
+                    },
+                    style = Uls.type.title,
+                    color = colors.ink
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(dose.medication.dose, style = Uls.type.sub, color = colors.ink2)
+                if (dose.medication.form.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(colors.surface)
+                                .border(1.5.dp, colors.ink3, CircleShape)
+                        )
+                        Text(dose.medication.form, style = Uls.type.foot, color = colors.ink3)
+                    }
+                }
+            }
+            MedBoxArt(
+                bandColor = Color(dose.medication.colorHex),
+                strength = dose.medication.strength,
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+        AnimatedContent(
+            targetState = intake,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+            },
+            label = "doseActions"
+        ) { currentIntake ->
+            if (currentIntake == null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(
+                        text = "Já tomei",
+                        icon = R.drawable.ph_check_bold,
+                        onClick = onTake
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecondaryButton(
+                            text = "Adiar 20 min",
+                            onClick = onSnooze,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SecondaryButton(
+                            text = "Não tomei",
+                            onClick = onNotTaken,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            } else {
+                val timeStr = SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(currentIntake.registeredAt))
+                Column {
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.sep))
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painterResource(
+                                    if (currentIntake.status == IntakeStatus.TOMADA) R.drawable.ph_check_bold
+                                    else R.drawable.ph_info_fill
+                                ),
+                                contentDescription = null,
+                                tint = if (currentIntake.status == IntakeStatus.TOMADA) colors.green else colors.orange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (currentIntake.status == IntakeStatus.TOMADA) "Registada às $timeStr"
+                                else "${currentIntake.status.label} · $timeStr",
+                                style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (currentIntake.status == IntakeStatus.TOMADA) colors.green else colors.orange
+                            )
+                        }
+                        TextButtonLink(text = "Desfazer", onClick = onUndo)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackedTipCard(
+    title : String,
+    body : String,
+    source : String,
+    onClick : () -> Unit,
+) {
+    val colors = Uls.colors
+    Box(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .height(22.dp)
+                .clip(SquircleShape(20.dp))
+                .background(colors.surface.copy(alpha = 0.45f))
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .height(26.dp)
+                .clip(SquircleShape(22.dp))
+                .background(colors.surface.copy(alpha = 0.78f))
+        )
+        UlsCard(
+            onClick = onClick,
+            shape = SquircleShape(24.dp),
+            contentPadding = 16.dp,
+            modifier = Modifier.padding(bottom = 12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    painterResource(R.drawable.ph_leaf_fill),
+                    contentDescription = null,
+                    tint = colors.green,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(title, style = Uls.type.headline, color = colors.ink)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(body, style = Uls.type.sub, color = colors.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(source, style = Uls.type.foot, color = colors.ink3)
+                Box(
+                    modifier = Modifier.size(31.dp).clip(CircleShape).background(colors.fill),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ph_arrow_right_bold),
+                        contentDescription = null,
+                        tint = colors.ink,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayDoseRow(dose : DoseOccurrence, onClick : () -> Unit) {
+    val colors = Uls.colors
+    val status = dose.intake?.status
+    val nowMins = remember { ipca.healthcode.ulscare.nowInMinutes() }
+    val doseMins = dose.time.toMinutesOfDay() ?: 0
+    val (statusText, statusColor, iconRes) = when {
+        status == IntakeStatus.TOMADA -> {
+            val t = SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(dose.intake.registeredAt))
+            Triple(t, colors.green, R.drawable.ph_check_bold)
+        }
+        status == IntakeStatus.NAO_TOMADA -> Triple("Não tomou", colors.red, null)
+        status == IntakeStatus.DUVIDA -> Triple("Com dúvida", colors.orange, null)
+        doseMins >= nowMins -> Triple("A seguir", colors.ink3, null)
+        else -> Triple("Sem registo", colors.orange, null)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick, pressedScale = 0.99f)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = dose.time,
+            style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.ink,
+            modifier = Modifier.width(46.dp)
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "${dose.medication.activeIngredient} ${dose.medication.strength}".trim(),
+                style = Uls.type.bodyStrong,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = dose.medication.dose,
+                style = Uls.type.foot,
+                color = colors.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (iconRes != null) {
+                Icon(painterResource(iconRes), contentDescription = null, tint = statusColor, modifier = Modifier.size(14.dp))
+            }
+            Text(statusText, style = Uls.type.foot.copy(fontWeight = FontWeight.SemiBold), color = statusColor)
+        }
+    }
+}
+
+@Composable
+private fun StockMetricTile(
+    medication : Medication,
+    onClick : () -> Unit,
+    modifier : Modifier = Modifier,
+) {
+    val colors = Uls.colors
+    val days = medication.daysRemaining() ?: 0
+    UlsCard(
+        onClick = onClick,
+        shape = SquircleShape(22.dp),
+        contentPadding = 14.dp,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = medication.activeIngredient.split(" ").firstOrNull().orEmpty(),
+                style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                painterResource(R.drawable.ph_caret_right_bold),
+                contentDescription = null,
+                tint = colors.ink3,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            buildAnnotatedString {
+                append("$days")
+                withStyle(SpanStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.ink2)) {
+                    append(" dias")
+                }
+            },
+            style = Uls.type.largeTitle,
+            color = colors.ink
+        )
+        Text("${medication.stockQty} comprimidos", style = Uls.type.foot, color = colors.ink3)
+        Spacer(Modifier.height(10.dp))
+        SegmentedBar(days = days)
+    }
+}
+
+@Composable
+private fun NextUpRow(
+    icon : Int,
+    iconTint : Color,
+    title : String,
+    subtitle : String,
+    onClick : () -> Unit,
+) {
+    val colors = Uls.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick, pressedScale = 0.99f)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Uls.type.bodyStrong, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = Uls.type.foot, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(painterResource(R.drawable.ph_caret_right_bold), contentDescription = null, tint = colors.ink3, modifier = Modifier.size(14.dp))
+    }
+}
+
+private fun buildTodaySpeech(state : TodayViewState) : String {
+    if (!state.hasAnyMedication) {
+        return "${state.greetingTitle} Ainda não tem caixas registadas."
+    }
+    val next = state.nextDose
+    val nextPart = if (next != null) {
+        val status = when (next.intake?.status) {
+            IntakeStatus.TOMADA -> "já tomada"
+            IntakeStatus.NAO_TOMADA -> "registada como não tomada"
+            IntakeStatus.DUVIDA -> "registada com dúvida"
+            null -> "pendente"
+        }
+        "Próxima toma às ${next.time}: ${next.medication.activeIngredient} ${next.medication.strength}, ${next.medication.dose}, estado $status."
+    } else ""
+    return "${state.greetingTitle} Hoje tomou ${state.todayDone} de ${state.todayTotal} tomas. Adesão semanal ${state.weekPct} por cento. $nextPart"
+}
