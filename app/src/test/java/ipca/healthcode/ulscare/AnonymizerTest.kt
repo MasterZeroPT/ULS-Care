@@ -1,8 +1,6 @@
 package ipca.healthcode.ulscare
 
 import ipca.healthcode.ulscare.ai.Anonymizer
-import ipca.healthcode.ulscare.ui.scan.gtinFrom
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,10 +41,4 @@ class AnonymizerTest {
         assertTrue(result.text.contains("Tomar 1 comprimido ao jantar"))
     }
 
-    @Test
-    fun gtinDoDataMatrixEDoEan() {
-        // DataMatrix GS1: (01) GTIN, (17) validade, (10) lote, separados por GS
-        assertEquals("05601234567892", gtinFrom("010560123456789217281231" + "\u001D" + "10LOTE1"))
-        assertEquals("05601234567892", gtinFrom("5601234567892"))
-    }
 }

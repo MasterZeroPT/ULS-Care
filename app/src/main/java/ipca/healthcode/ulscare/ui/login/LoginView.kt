@@ -1,148 +1,147 @@
 package ipca.healthcode.ulscare.ui.login
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
-import ipca.healthcode.ulscare.Screen
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
+import ipca.healthcode.ulscare.models.Profile
+import ipca.healthcode.ulscare.ui.components.FormScaffold
+import ipca.healthcode.ulscare.ui.components.LoadingOverlay
+import ipca.healthcode.ulscare.ui.components.NoticeBox
+import ipca.healthcode.ulscare.ui.components.PasswordField
+import ipca.healthcode.ulscare.ui.components.PrimaryButton
+import ipca.healthcode.ulscare.ui.components.SecondaryButton
+import ipca.healthcode.ulscare.ui.components.TextButtonLink
+import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
+import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
-fun LoginView (
-    modifier: Modifier = Modifier,
-    navController : NavController = rememberNavController()
-){
-    val viewModel : LoginViewModel = viewModel()
+fun LoginView(
+    onBack : () -> Unit = {},
+    onSuccess : (Profile) -> Unit = {},
+    onForgot : () -> Unit = {},
+    onRegister : () -> Unit = {},
+    onWithoutAccount : () -> Unit = {},
+) {
+    val viewModel : LoginViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
 
-    LoginViewContent(
-        modifier = modifier,
+    LoginContent(
         uiState = uiState,
-        onName = viewModel::updateName,
-        onEmail = viewModel::updateEmail,
-        onPassword = viewModel::updatePassword,
-        onToggleRegister = viewModel::toggleRegister,
-        onSubmit = {
-            viewModel.submit {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(Screen.Login.route) { inclusive = true }
-                }
-            }
-        }
+        onBack = onBack,
+        onEmailChange = viewModel::updateEmail,
+        onPasswordChange = viewModel::updatePassword,
+        onLogin = { viewModel.login(onSuccess) },
+        onForgot = onForgot,
+        onRegister = onRegister,
+        onWithoutAccount = onWithoutAccount
     )
 }
 
 @Composable
-fun LoginViewContent(
-    modifier: Modifier = Modifier,
-    uiState : LoginViewState = LoginViewState(),
-    onName : (String) -> Unit = {},
-    onEmail : (String) -> Unit = {},
-    onPassword : (String) -> Unit = {},
-    onToggleRegister : () -> Unit = {},
-    onSubmit : () -> Unit = {}
-){
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ){
+fun LoginContent(
+    uiState : LoginViewState,
+    onBack : () -> Unit,
+    onEmailChange : (String) -> Unit,
+    onPasswordChange : (String) -> Unit,
+    onLogin : () -> Unit,
+    onForgot : () -> Unit,
+    onRegister : () -> Unit,
+    onWithoutAccount : () -> Unit,
+) {
+    val colors = Uls.colors
+    val spoken = "Entrar na sua conta. Escreva o email e a palavra-passe e toque em Entrar. " +
+            "Só precisa de conta para partilhar com um cuidador. Também pode usar a app sem conta."
+
+    FormScaffold(
+        title = "Entrar",
+        onBack = onBack,
+        overlay = { LoadingOverlay(uiState.isLoading, "A entrar…") }
+    ) {
+        Spacer(Modifier.height(8.dp))
+        Text("Entrar na sua conta", style = Uls.type.largeTitle, color = colors.ink)
+        Spacer(Modifier.height(6.dp))
         Text(
-            "ULS Care",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
+            "Só precisa de conta para partilhar com um cuidador ou usar noutro telemóvel.",
+            style = Uls.type.body,
+            color = colors.ink2
         )
-        Text(
-            "Cuidar com clareza. Informação e apoio, ao seu ritmo.",
-            modifier = Modifier.padding(bottom = 24.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
-        if (uiState.isRegister) {
-            OutlinedTextField(
-                value = uiState.name,
-                label = { Text("Nome") },
-                onValueChange = onName,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-            )
-        }
-        OutlinedTextField(
+        Spacer(Modifier.height(24.dp))
+
+        UlsTextField(
+            label = "Email",
             value = uiState.email,
-            label = { Text("Email") },
-            onValueChange = onEmail,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
+            onValueChange = onEmailChange,
+            placeholder = "nome@exemplo.pt",
+            keyboardType = KeyboardType.Email
         )
-        OutlinedTextField(
+        Spacer(Modifier.height(16.dp))
+        PasswordField(
+            label = "Palavra-passe",
             value = uiState.password,
-            label = { Text("Palavra-passe") },
-            onValueChange = onPassword,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
+            onValueChange = onPasswordChange,
+            imeAction = ImeAction.Done,
+            onImeAction = onLogin
         )
+
         uiState.error?.let {
-            Text(
-                it,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(8.dp)
-            )
+            NoticeBox(it, modifier = Modifier.padding(top = 16.dp))
         }
-        Button(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp),
-            onClick = onSubmit,
-            enabled = !uiState.isLoading
-        ) {
-            Text(if (uiState.isRegister) "Criar conta" else "Entrar")
-            if (uiState.isLoading){
-                CircularProgressIndicator(
-                    color = Color.White,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        }
-        TextButton(onClick = onToggleRegister) {
-            Text(if (uiState.isRegister) "Já tenho conta" else "Ainda não tenho conta")
-        }
+
+        Spacer(Modifier.height(24.dp))
+        PrimaryButton(text = "Entrar", onClick = onLogin, isLoading = uiState.isLoading)
+        TextButtonLink(
+            text = "Esqueci-me da palavra-passe",
+            onClick = onForgot,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton(
+            text = "Ouvir este ecrã",
+            icon = R.drawable.ph_speaker_high_fill,
+            onClick = { Speaker.speak(spoken) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        TextButtonLink(
+            text = "Usar sem conta neste telemóvel",
+            onClick = onWithoutAccount,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Ainda não tem conta?",
+            style = Uls.type.body,
+            color = colors.ink2,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        TextButtonLink(text = "Criar conta", onClick = onRegister, modifier = Modifier.fillMaxWidth())
     }
 }
 
 @Preview(showBackground = true)
 @Composable
-fun LoginViewPreview(){
+fun LoginViewPreview() {
     ULSCareTheme {
-        LoginViewContent()
+        LoginContent(
+            uiState = LoginViewState(email = "ana@exemplo.pt", error = "Verifique o email e a palavra-passe e tente novamente."),
+            onBack = {}, onEmailChange = {}, onPasswordChange = {}, onLogin = {},
+            onForgot = {}, onRegister = {}, onWithoutAccount = {}
+        )
     }
 }

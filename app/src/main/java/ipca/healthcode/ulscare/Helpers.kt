@@ -42,11 +42,19 @@ fun nowInMinutes() : Int {
     return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
 }
 
-fun greeting() : String {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+// A saudação vem do relógio real (o mockup tinha a hora fixa).
+fun greeting(hour : Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) : String {
     return when (hour) {
         in 6..12 -> "Bom dia"
         in 13..19 -> "Boa tarde"
         else -> "Boa noite"
     }
+}
+
+// "Sáb, 12 dez" (cabeçalho dos ecrãs, como no mockup)
+fun Date.toHeaderDate() : String {
+    val day = SimpleDateFormat("EEEE", LOCALE_PT).format(this).take(3)
+    val month = SimpleDateFormat("MMM", LOCALE_PT).format(this).replace(".", "")
+    val number = SimpleDateFormat("d", LOCALE_PT).format(this)
+    return "${day.replaceFirstChar { it.uppercase() }}, $number $month"
 }
