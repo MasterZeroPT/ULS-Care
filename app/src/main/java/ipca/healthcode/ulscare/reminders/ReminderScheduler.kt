@@ -1,10 +1,15 @@
 package ipca.healthcode.ulscare.reminders
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.toMinutesOfDay
@@ -76,6 +81,7 @@ object ReminderScheduler {
         medicationId : String,
         medicationName : String,
         dose : String,
+        date : String? = null,
         time : String,
         nowMillis : Long = System.currentTimeMillis(),
     ) {
@@ -86,6 +92,8 @@ object ReminderScheduler {
             medicationName = medicationName,
             dose = dose,
             time = time,
+            date = date,
+            isSnooze = true,
             snoozeSuffix = ":snooze",
         )
         scheduleExactOrFallback(alarmManager, snoozeTriggerMillis(nowMillis), pi)
@@ -127,6 +135,21 @@ object ReminderScheduler {
         return alarmManager.canScheduleExactAlarms()
     }
 
+    fun hasNotificationPermission(context : Context) : Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun openNotificationSettings(context : Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        }
+        context.startActivity(intent)
+    }
+
     private fun scheduleExactOrFallback(
         alarmManager : AlarmManager,
         triggerAtMillis : Long,
@@ -135,7 +158,11 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
         } else {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            try {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            } catch (_ : SecurityException) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
         }
     }
 
@@ -145,6 +172,8 @@ object ReminderScheduler {
         medicationName : String,
         dose : String,
         time : String,
+        date : String? = null,
+        isSnooze : Boolean = false,
         snoozeSuffix : String = "",
     ) : PendingIntent {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -153,6 +182,8 @@ object ReminderScheduler {
             putExtra(ReminderReceiver.EXTRA_MEDICATION_NAME, medicationName)
             putExtra(ReminderReceiver.EXTRA_DOSE, dose)
             putExtra(ReminderReceiver.EXTRA_TIME, time)
+            if (!date.isNullOrBlank()) putExtra(ReminderReceiver.EXTRA_DATE, date)
+            if (isSnooze) putExtra(ReminderReceiver.EXTRA_IS_SNOOZE, true)
         }
         return PendingIntent.getBroadcast(
             context,

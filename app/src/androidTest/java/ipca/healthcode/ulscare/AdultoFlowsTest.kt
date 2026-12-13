@@ -146,10 +146,12 @@ class AdultoFlowsTest {
         compose.onNodeWithContentDescription("Voltar").performClick()
         waitForText("Consultas")
 
-        // Limpar dados nas Definições -> Hoje fica vazio -> Repor restaura o Ricardo.
+        // Limpar dados nas Definições -> confirmar diálogo -> Hoje fica vazio -> Repor restaura o Ricardo.
         compose.onNodeWithContentDescription("Definições e perfil").performClick()
         waitForText("Limpar dados")
         compose.onNodeWithText("Limpar dados").performScrollTo().performClick()
+        waitForText("Limpar todos os dados?")
+        compose.onNodeWithText("Limpar").performClick()
         compose.onNodeWithContentDescription("Concluído").performClick()
 
         clickDockTab("Hoje")
@@ -158,6 +160,8 @@ class AdultoFlowsTest {
         compose.onNodeWithContentDescription("Definições e perfil").performClick()
         waitForText("Repor dados de demonstração")
         compose.onNodeWithText("Repor dados de demonstração").performScrollTo().performClick()
+        waitForText("Repor dados de demonstração?")
+        compose.onNodeWithText("Repor").performClick()
         compose.onNodeWithContentDescription("Concluído").performClick()
 
         waitForText("Metformina")

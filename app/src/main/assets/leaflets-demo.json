@@ -1,0 +1,89 @@
+{
+  "_nota": "Ambiente de demonstração. Resumos escritos pela equipa a partir dos Folhetos Informativos (Infomed) e ainda NÃO validados pela ULSBE. Os GTIN são fictícios. Em produção esta coleção é preenchida com o texto oficial validado.",
+  "leaflets": [
+    {
+      "id": "metformina-850",
+      "key": "metformina",
+      "name": "Metformina",
+      "activeIngredient": "metformina",
+      "dose": "850 mg",
+      "gtin": "05600000000011",
+      "purpose": "Ajuda a controlar o açúcar no sangue nas pessoas com diabetes tipo 2.",
+      "howToTake": "Tomar com as refeições ou logo a seguir, como indicado pelo médico. Engolir com um copo de água.",
+      "missedDose": "Não tome duas doses de uma vez. Tome a dose seguinte à hora habitual.",
+      "warnings": "Vómitos, dor de barriga forte, cansaço fora do normal ou respiração rápida: contacte logo o médico ou o SNS 24.",
+      "sideEffects": "No início pode dar enjoo, diarreia ou perda de apetite, que costumam passar.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    },
+    {
+      "id": "sinvastatina-20",
+      "key": "sinvastatina",
+      "name": "Sinvastatina",
+      "activeIngredient": "sinvastatina",
+      "dose": "20 mg",
+      "gtin": "05600000000028",
+      "purpose": "Baixa o colesterol no sangue e ajuda a proteger o coração.",
+      "howToTake": "Tomar uma vez por dia, à noite, com um copo de água.",
+      "missedDose": "Não tome uma dose a dobrar. Continue no dia seguinte à hora habitual.",
+      "warnings": "Dores ou fraqueza nos músculos sem explicação: fale com o médico.",
+      "sideEffects": "Pode dar dor de cabeça ou prisão de ventre.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    },
+    {
+      "id": "losartan-50",
+      "key": "losartan",
+      "name": "Losartan",
+      "activeIngredient": "losartan",
+      "dose": "50 mg",
+      "gtin": "05600000000035",
+      "purpose": "Baixa a tensão arterial.",
+      "howToTake": "Tomar uma vez por dia, de preferência à mesma hora, com ou sem comida.",
+      "missedDose": "Tome assim que se lembrar, a não ser que esteja quase na hora da seguinte. Nunca duas de uma vez.",
+      "warnings": "Tonturas ao levantar-se: sente-se primeiro e levante-se devagar. Inchaço da cara ou da língua: ligue 112.",
+      "sideEffects": "Pode dar tonturas e cansaço.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    },
+    {
+      "id": "furosemida-40",
+      "key": "furosemida",
+      "name": "Furosemida",
+      "activeIngredient": "furosemida",
+      "dose": "40 mg",
+      "gtin": "05600000000042",
+      "purpose": "Ajuda o corpo a eliminar o excesso de água (faz urinar mais).",
+      "howToTake": "Tomar de manhã, para não ter de se levantar de noite para urinar.",
+      "missedDose": "Se já for tarde, não tome. Tome a dose seguinte no dia seguinte de manhã.",
+      "warnings": "Tonturas, fraqueza ou muita sede: risco de queda e de desidratação. Fale com o médico.",
+      "sideEffects": "Urinar mais vezes, tonturas, cãibras.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    },
+    {
+      "id": "bisoprolol-5",
+      "key": "bisoprolol",
+      "name": "Bisoprolol",
+      "activeIngredient": "bisoprolol",
+      "dose": "5 mg",
+      "gtin": "05600000000059",
+      "purpose": "Protege o coração e baixa a frequência cardíaca e a tensão.",
+      "howToTake": "Tomar de manhã, com ou sem comida. Não parar de repente.",
+      "missedDose": "Tome no dia seguinte à hora habitual. Não tome a dobrar.",
+      "warnings": "Pulso muito lento, desmaios ou falta de ar a piorar: contacte o médico ou o SNS 24.",
+      "sideEffects": "Cansaço, mãos e pés frios, tonturas.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    },
+    {
+      "id": "paracetamol-1000",
+      "key": "paracetamol",
+      "name": "Paracetamol",
+      "activeIngredient": "paracetamol",
+      "dose": "1000 mg",
+      "gtin": "05600000000066",
+      "purpose": "Alivia a dor e baixa a febre.",
+      "howToTake": "Tomar só quando precisa, com pelo menos 6 horas entre tomas, sem passar a dose indicada pelo médico.",
+      "missedDose": "Não se aplica: toma-se só quando há dor ou febre.",
+      "warnings": "Não tome outros medicamentos com paracetamol ao mesmo tempo. Em excesso faz mal ao fígado.",
+      "sideEffects": "Raros nas doses habituais.",
+      "source": "Folheto Informativo (Infomed), resumo de demonstração"
+    }
+  ]
+}

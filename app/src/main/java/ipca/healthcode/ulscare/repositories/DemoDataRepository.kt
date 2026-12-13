@@ -11,6 +11,8 @@ import ipca.healthcode.ulscare.database.QuestionEntity
 import ipca.healthcode.ulscare.database.Seed
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.reminders.ReminderSync
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,35 +24,39 @@ class DemoDataRepository @Inject constructor(
     private val clock : AppClock,
     private val reminderSync : ReminderSync,
 ) {
+    private val seedMutex = Mutex()
+
     // Semeia apenas no 1.º acesso ao perfil Adulto para não afetar Sénior nem testes de arranque.
-    suspend fun ensureAdultSeedIfNeeded(profile : Profile) : Boolean {
-        if (profile != Profile.ADULTO) return false
-        if (settingsRepository.isDemoSeeded()) return false
+    suspend fun ensureAdultSeedIfNeeded(profile : Profile) : Boolean = seedMutex.withLock {
+        if (profile != Profile.ADULTO) return@withLock false
+        if (settingsRepository.isDemoSeeded()) return@withLock false
         if (db.medicationDao().getAllOnce().isNotEmpty()) {
             settingsRepository.setDemoSeeded(true)
-            return false
+            return@withLock false
         }
         val meds = insertSeed()
         settingsRepository.setDemoSeeded(true)
         reminderSync.scheduleAll(meds)
-        return true
+        true
     }
 
-    suspend fun resetDemo() {
+    suspend fun resetDemo() = seedMutex.withLock {
         val old = db.medicationDao().getAllOnce().map { it.toModel() }
         old.forEach { reminderSync.cancel(it) }
         clearTables()
         val meds = insertSeed()
         settingsRepository.clearSnoozes()
+        settingsRepository.clearStockNotDeducted()
         settingsRepository.setDemoSeeded(true)
         reminderSync.scheduleAll(meds)
     }
 
-    suspend fun clearAllData() {
+    suspend fun clearAllData() = seedMutex.withLock {
         val old = db.medicationDao().getAllOnce().map { it.toModel() }
         old.forEach { reminderSync.cancel(it) }
         clearTables()
         settingsRepository.clearSnoozes()
+        settingsRepository.clearStockNotDeducted()
         settingsRepository.setAllergiesNote("")
         settingsRepository.setSupplementsNote("")
         settingsRepository.setDemoSeeded(true)

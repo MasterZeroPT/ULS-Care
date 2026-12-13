@@ -2,8 +2,10 @@ package ipca.healthcode.ulscare
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.google.firebase.auth.FirebaseAuth
@@ -16,9 +18,11 @@ import dagger.hilt.components.SingletonComponent
 import ipca.healthcode.ulscare.database.AppDatabase
 import ipca.healthcode.ulscare.database.AppointmentDao
 import ipca.healthcode.ulscare.database.ChecklistDao
+import ipca.healthcode.ulscare.database.DatabaseTransactionRunner
 import ipca.healthcode.ulscare.database.IntakeDao
 import ipca.healthcode.ulscare.database.MedicationDao
 import ipca.healthcode.ulscare.database.QuestionDao
+import ipca.healthcode.ulscare.database.RoomTransactionRunner
 import ipca.healthcode.ulscare.reminders.AndroidReminderSync
 import ipca.healthcode.ulscare.reminders.ReminderSync
 import javax.inject.Singleton
@@ -42,6 +46,7 @@ object AppModule {
     @Singleton
     fun settingsDataStore(@ApplicationContext context : Context) : DataStore<Preferences> {
         return PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
             produceFile = { context.preferencesDataStoreFile(SETTINGS_FILE) }
         )
     }
@@ -70,6 +75,10 @@ object AppModule {
 
     @Provides
     fun checklistDao(db : AppDatabase) : ChecklistDao = db.checklistDao()
+
+    @Provides
+    @Singleton
+    fun transactionRunner(db : AppDatabase) : DatabaseTransactionRunner = RoomTransactionRunner(db)
 
     @Provides
     @Singleton

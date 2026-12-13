@@ -72,7 +72,7 @@ class TodayAndNotTakenViewModelsTest {
         clock = FakeClock(timeMillisOn(2026, Calendar.APRIL, 12, 19, 30))
         sync = FakeReminderSync()
         medRepo = MedicationRepository(medDao, clock, sync)
-        intakeRepo = IntakeRepository(medDao, intakeDao, settingsRepo, clock, sync)
+        intakeRepo = IntakeRepository(medDao, intakeDao, settingsRepo, clock, sync, FakeTransactionRunner())
         questionRepo = QuestionRepository(questionDao, clock)
         appointmentRepo = AppointmentRepository(appointmentDao, clock)
     }

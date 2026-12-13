@@ -1,6 +1,5 @@
 package ipca.healthcode.ulscare.ui.boxes
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,13 +48,13 @@ import ipca.healthcode.ulscare.ui.theme.Uls
 fun AddEditMedicationView(
     medicationId : String?,
     onBack : () -> Unit,
+    onOpenCamera : () -> Unit = {},
     onDuplicate : () -> Unit,
     onSaved : () -> Unit,
 ) {
     val viewModel : AddEditMedicationViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
     val colors = Uls.colors
-    val context = LocalContext.current
 
     LaunchedEffect(medicationId) {
         viewModel.loadIfEditing(medicationId)
@@ -71,9 +69,7 @@ fun AddEditMedicationView(
             SecondaryButton(
                 text = "Fotografar caixa ou receita",
                 icon = R.drawable.ph_camera_fill,
-                onClick = {
-                    Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
-                },
+                onClick = onOpenCamera,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
@@ -160,7 +156,7 @@ fun AddEditMedicationView(
                         val selected = moment in uiState.moments
                         Box(
                             modifier = Modifier
-                                .height(40.dp)
+                                .height(48.dp)
                                 .clip(Capsule)
                                 .background(if (selected) colors.accent else colors.fill)
                                 .pressable(onClick = { viewModel.toggleMoment(moment) })
@@ -187,12 +183,12 @@ fun AddEditMedicationView(
                         uiState.times.forEach { time ->
                             Row(
                                 modifier = Modifier
-                                    .height(36.dp)
+                                    .height(48.dp)
                                     .clip(Capsule)
                                     .background(colors.accentTint)
                                     .border(1.dp, colors.accent.copy(alpha = 0.25f), Capsule)
                                     .pressable(onClick = { viewModel.removeTime(time) })
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {

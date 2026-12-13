@@ -3,7 +3,6 @@ package ipca.healthcode.ulscare.ui.settings
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -18,24 +17,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -45,6 +47,7 @@ import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.reminders.ReminderScheduler
+import ipca.healthcode.ulscare.ui.lock.findActivity
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GroupedList
@@ -73,17 +76,17 @@ fun SettingsView(
     // o nome é editado aqui e só se grava ao sair do campo / fechar
     var name by remember(settings.name) { mutableStateOf(settings.name) }
 
-    fun hasNotificationPermission() : Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-    var notifGranted by remember { mutableStateOf(hasNotificationPermission()) }
+    var notifGranted by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
+    var notifRequested by rememberSaveable { mutableStateOf(false) }
     var exactGranted by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
+    var confirmResetDemo by remember { mutableStateOf(false) }
+    var confirmClearAll by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifGranted = granted
+        notifRequested = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notifGranted = hasNotificationPermission()
+        notifGranted = ReminderScheduler.hasNotificationPermission(context)
         exactGranted = ReminderScheduler.canScheduleExactAlarms(context)
     }
 
@@ -183,13 +186,13 @@ fun SettingsView(
                 subtitle = "Impressão digital ou PIN de 4 algarismos ao abrir",
                 checked = settings.appLock,
                 onCheckedChange = { on -> if (on) onSetPin() else viewModel.disableLock() },
-                leading = { SettingsIcon(R.drawable.ph_fingerprint_simple_fill, Color(0xFF34C46A)) }
+                leading = { SettingsIcon(R.drawable.ph_fingerprint_simple_fill, colors.settingsGreen) }
             )
             if (settings.appLock) {
                 RowDivider(startIndent = 62.dp)
                 ListRow(
                     title = "Mudar PIN",
-                    leading = { SettingsIcon(R.drawable.ph_lock_fill, Color(0xFF8E8E93)) },
+                    leading = { SettingsIcon(R.drawable.ph_lock_fill, colors.settingsGray) },
                     onClick = onSetPin
                 )
             }
@@ -202,15 +205,26 @@ fun SettingsView(
                     !exactGranted -> "Alarmes exatos desligados — os avisos podem atrasar"
                     else -> "Notificações e alarmes exatos ligados"
                 },
-                leading = { SettingsIcon(R.drawable.ph_bell_fill, Color(0xFFFF8A3D)) },
+                leading = { SettingsIcon(R.drawable.ph_bell_fill, colors.settingsOrange) },
                 onClick = {
                     if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        val activity = context.findActivity()
+                        val permanentlyDenied = notifRequested &&
+                            activity != null &&
+                            !ActivityCompat.shouldShowRequestPermissionRationale(
+                                activity,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        if (permanentlyDenied) {
+                            ReminderScheduler.openNotificationSettings(context)
+                        } else {
+                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     } else if (!exactGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         context.startActivity(
                             Intent(
                                 Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                Uri.parse("package:${context.packageName}")
+                                "package:${context.packageName}".toUri()
                             )
                         )
                     } else {
@@ -223,27 +237,27 @@ fun SettingsView(
                 ListRow(
                     title = "Criar conta",
                     subtitle = "Só para partilhar com um cuidador",
-                    leading = { SettingsIcon(R.drawable.ph_users_fill, Color(0xFF3F7CF4)) },
+                    leading = { SettingsIcon(R.drawable.ph_users_fill, colors.settingsBlue) },
                     onClick = onRegister
                 )
                 RowDivider(startIndent = 62.dp)
                 ListRow(
                     title = "Entrar",
-                    leading = { SettingsIcon(R.drawable.ph_user_fill, Color(0xFF2FB8A0)) },
+                    leading = { SettingsIcon(R.drawable.ph_user_fill, colors.settingsTeal) },
                     onClick = onLogin
                 )
             } else {
                 ListRow(
                     title = "Conta",
                     value = uiState.accountEmail,
-                    leading = { SettingsIcon(R.drawable.ph_user_fill, Color(0xFF2FB8A0)) }
+                    leading = { SettingsIcon(R.drawable.ph_user_fill, colors.settingsTeal) }
                 )
                 RowDivider(startIndent = 62.dp)
                 ListRow(
                     title = "Terminar sessão",
                     subtitle = "Os dados deste telemóvel ficam guardados",
                     titleColor = colors.red,
-                    leading = { SettingsIcon(R.drawable.ph_arrow_right_bold, Color(0xFFEF4444)) },
+                    leading = { SettingsIcon(R.drawable.ph_arrow_right_bold, colors.settingsRed) },
                     onClick = viewModel::logout
                 )
             }
@@ -253,7 +267,7 @@ fun SettingsView(
         GroupedList {
             ListRow(
                 title = "Ouvir este ecrã",
-                leading = { SettingsIcon(R.drawable.ph_speaker_high_fill, Color(0xFFFF8A3D)) },
+                leading = { SettingsIcon(R.drawable.ph_speaker_high_fill, colors.settingsOrange) },
                 onClick = {
                     Speaker.speak(
                         "Definições. Perfil ${settings.profile.label}. Pode mudar a letra, a voz, o tema " +
@@ -268,21 +282,75 @@ fun SettingsView(
             ListRow(
                 title = "Repor dados de demonstração",
                 subtitle = "Volta a carregar os dados do Ricardo",
-                leading = { SettingsIcon(R.drawable.ph_arrows_clockwise_bold, Color(0xFF2FB8A0)) },
-                onClick = {
-                    viewModel.resetDemoData()
-                    Toast.makeText(context, "Dados de demonstração repostos.", Toast.LENGTH_SHORT).show()
-                }
+                leading = { SettingsIcon(R.drawable.ph_arrows_clockwise_bold, colors.settingsTeal) },
+                onClick = { confirmResetDemo = true }
             )
             RowDivider(startIndent = 62.dp)
             ListRow(
                 title = "Limpar dados",
                 subtitle = "Apaga caixas, tomas e consultas deste telemóvel",
                 titleColor = colors.red,
-                leading = { SettingsIcon(R.drawable.ph_x_bold, Color(0xFFEF4444)) },
-                onClick = {
-                    viewModel.clearAllData()
-                    Toast.makeText(context, "Dados locais apagados.", Toast.LENGTH_SHORT).show()
+                leading = { SettingsIcon(R.drawable.ph_x_bold, colors.settingsRed) },
+                onClick = { confirmClearAll = true }
+            )
+        }
+
+        if (confirmResetDemo) {
+            AlertDialog(
+                onDismissRequest = { confirmResetDemo = false },
+                containerColor = colors.surface,
+                titleContentColor = colors.ink,
+                textContentColor = colors.ink2,
+                title = { Text("Repor dados de demonstração?", style = Uls.type.headline) },
+                text = {
+                    Text(
+                        "Os dados atuais neste telemóvel serão substituídos pelos dados de exemplo do Ricardo.",
+                        style = Uls.type.sub
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmResetDemo = false
+                        viewModel.resetDemoData()
+                        Toast.makeText(context, "Dados de demonstração repostos.", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Repor", style = Uls.type.bodyStrong, color = colors.accent)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmResetDemo = false }) {
+                        Text("Cancelar", style = Uls.type.bodyStrong, color = colors.ink2)
+                    }
+                }
+            )
+        }
+
+        if (confirmClearAll) {
+            AlertDialog(
+                onDismissRequest = { confirmClearAll = false },
+                containerColor = colors.surface,
+                titleContentColor = colors.ink,
+                textContentColor = colors.ink2,
+                title = { Text("Limpar todos os dados?", style = Uls.type.headline) },
+                text = {
+                    Text(
+                        "Todas as caixas, tomas registadas, consultas e dúvidas guardadas neste telemóvel serão apagadas.",
+                        style = Uls.type.sub
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClearAll = false
+                        viewModel.clearAllData()
+                        Toast.makeText(context, "Dados locais apagados.", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Limpar", style = Uls.type.bodyStrong, color = colors.red)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearAll = false }) {
+                        Text("Cancelar", style = Uls.type.bodyStrong, color = colors.ink2)
+                    }
                 }
             )
         }

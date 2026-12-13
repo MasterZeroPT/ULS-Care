@@ -10,9 +10,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.models.UserSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -36,6 +38,7 @@ class SettingsRepository @Inject constructor(
         val PIN_WAIT_UNTIL = longPreferencesKey("pin_wait_until")
         val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
         val SNOOZED_DOSES = stringPreferencesKey("snoozed_doses")
+        val STOCK_NOT_DEDUCTED_DOSES = stringPreferencesKey("stock_not_deducted_doses")
         val CLINICAL_ALLERGIES = stringPreferencesKey("clinical_allergies")
         val CLINICAL_SUPPLEMENTS = stringPreferencesKey("clinical_supplements")
     }
@@ -89,14 +92,16 @@ class SettingsRepository @Inject constructor(
     // Liga o bloqueio com um PIN novo (ou muda o PIN). Guarda só o hash.
     suspend fun setPin(pin : String) {
         require(PinHash.isValid(pin))
+        val hash = withContext(Dispatchers.Default) { PinHash.create(pin) }
         dataStore.edit { prefs ->
-            prefs[Keys.PIN_HASH] = PinHash.create(pin)
+            prefs[Keys.PIN_HASH] = hash
             prefs[Keys.APP_LOCK] = true
         }
     }
 
     suspend fun checkPin(pin : String) : Boolean {
-        return PinHash.matches(pin, dataStore.data.first()[Keys.PIN_HASH])
+        val stored = dataStore.data.first()[Keys.PIN_HASH]
+        return withContext(Dispatchers.Default) { PinHash.matches(pin, stored) }
     }
 
     // Enganos no PIN ficam guardados: fechar a app não dá mais tentativas.
@@ -175,6 +180,28 @@ class SettingsRepository @Inject constructor(
     suspend fun clearSnoozes() {
         dataStore.edit { it.remove(Keys.SNOOZED_DOSES) }
     }
+
+    // Regista tomas marcadas quando o stock já estava a 0, evitando criar unidades fantasma ao desfazer.
+    suspend fun isStockNotDeducted(doseKey : String) : Boolean =
+        doseKey in decodeKeySet(dataStore.data.first()[Keys.STOCK_NOT_DEDUCTED_DOSES])
+
+    suspend fun setStockNotDeducted(doseKey : String, notDeducted : Boolean) {
+        dataStore.edit { prefs ->
+            val current = decodeKeySet(prefs[Keys.STOCK_NOT_DEDUCTED_DOSES]).toMutableSet()
+            val changed = if (notDeducted) current.add(doseKey) else current.remove(doseKey)
+            if (changed) {
+                if (current.isEmpty()) prefs.remove(Keys.STOCK_NOT_DEDUCTED_DOSES)
+                else prefs[Keys.STOCK_NOT_DEDUCTED_DOSES] = current.joinToString(";")
+            }
+        }
+    }
+
+    suspend fun clearStockNotDeducted() {
+        dataStore.edit { it.remove(Keys.STOCK_NOT_DEDUCTED_DOSES) }
+    }
+
+    private fun decodeKeySet(raw : String?) : Set<String> =
+        if (raw.isNullOrBlank()) emptySet() else raw.split(";").filter { it.isNotBlank() }.toSet()
 
     private fun decodeSnoozes(raw : String?) : Map<String, Long> {
         if (raw.isNullOrBlank()) return emptyMap()

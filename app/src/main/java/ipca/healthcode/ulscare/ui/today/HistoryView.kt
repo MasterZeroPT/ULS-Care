@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -364,7 +365,7 @@ private fun TriStateControl(
         null, IntakeStatus.DUVIDA -> 1
         IntakeStatus.TOMADA -> 2
     }
-    val pillOffset by animateDpAsState(
+    val pillOffset = animateDpAsState(
         targetValue = 35.dp * activeIndex,
         animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.80f, stiffness = 520f),
         label = "triSlide"
@@ -392,7 +393,7 @@ private fun TriStateControl(
     ) {
         Box(
             modifier = Modifier
-                .offset(x = pillOffset)
+                .offset { IntOffset(pillOffset.value.roundToPx(), 0) }
                 .size(width = 34.dp, height = 32.dp)
                 .shadow(2.dp, segmentShape)
                 .clip(segmentShape)

@@ -1,6 +1,7 @@
 package ipca.healthcode.ulscare
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -60,6 +61,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.ocr.ScanMode
 import ipca.healthcode.ulscare.ui.AppViewModel
 import ipca.healthcode.ulscare.ui.appointments.AppointmentEditView
 import ipca.healthcode.ulscare.ui.appointments.AppointmentsView
@@ -91,6 +93,8 @@ import ipca.healthcode.ulscare.ui.lock.PinSetupView
 import ipca.healthcode.ulscare.ui.login.LoginView
 import ipca.healthcode.ulscare.ui.login.RecoverView
 import ipca.healthcode.ulscare.ui.login.RegisterView
+import ipca.healthcode.ulscare.ui.scan.ScanCameraView
+import ipca.healthcode.ulscare.ui.scan.ScanReviewView
 import ipca.healthcode.ulscare.ui.search.SearchView
 import ipca.healthcode.ulscare.ui.settings.SettingsView
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
@@ -111,13 +115,23 @@ class MainActivity : FragmentActivity() {
             val settings by appViewModel.settings.collectAsState()
             val locked by appViewModel.locked.collectAsState()
 
-            // volta a pedir o desbloqueio depois de 5 minutos fora da app
-            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { appViewModel.onLeaveApp() }
+            // volta a pedir o desbloqueio depois de 5 minutos fora da app e pára a leitura por voz
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                Speaker.stop()
+                appViewModel.onLeaveApp()
+            }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { appViewModel.onReturnToApp() }
 
             // enquanto o DataStore não é lido, só o fundo (evita abrir no ecrã errado)
             val current = settings
             if (current != null && locked != null) {
+                LaunchedEffect(current.appLock) {
+                    if (current.appLock) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
                 ULSCareTheme(settings = current) {
                     // ícones da barra de estado escuros no tema claro e claros no escuro
                     val dark = Uls.colors.isDark
@@ -166,7 +180,10 @@ fun ULSCareApp(
     val context = LocalContext.current
     val hazeState = rememberHazeState()
     val dockCollapseState = remember { DockCollapseState() }
-    LaunchedEffect(route) { dockCollapseState.expand() }
+    LaunchedEffect(route) {
+        dockCollapseState.expand()
+        Speaker.stop()
+    }
 
     val bgBlur by animateDpAsState(
         targetValue = if (plusOpen && Uls.metrics.glassBlur) 18.dp else 0.dp,
@@ -284,6 +301,9 @@ fun ULSCareApp(
                                     },
                                     onAddMedication = {
                                         navController.navigate(Screen.AddEditMedication.createRoute())
+                                    },
+                                    onScanCamera = { mode ->
+                                        navController.navigate(Screen.ScanCamera.createRoute(mode))
                                     },
                                     onStock = { navController.navigate(Screen.Stock.route) },
                                     onDuplicateCheck = { navController.navigate(Screen.Duplicate.route) },
@@ -415,8 +435,53 @@ fun ULSCareApp(
                     AddEditMedicationView(
                         medicationId = entry.arguments?.getString("medicationId"),
                         onBack = { navController.popBackStack() },
+                        onOpenCamera = {
+                            navController.navigate(Screen.ScanCamera.createRoute(ScanMode.BOX))
+                        },
                         onDuplicate = { navController.navigate(Screen.Duplicate.route) },
                         onSaved = { navController.popBackStack() },
+                    )
+                }
+                composable(
+                    route = Screen.ScanCamera.route,
+                    arguments = listOf(navArgument("mode") {
+                        type = NavType.StringType
+                        defaultValue = ScanMode.CODE.routeArg
+                    }),
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) { entry ->
+                    val mode = ScanMode.fromRouteArg(entry.arguments?.getString("mode"))
+                    ScanCameraView(
+                        initialMode = mode,
+                        onBack = { navController.popBackStack() },
+                        onReadyForReview = { navController.navigate(Screen.ScanReview.route) },
+                        onManualEntry = {
+                            navController.popBackStack()
+                            navController.navigate(Screen.AddEditMedication.createRoute())
+                        },
+                    )
+                }
+                composable(
+                    route = Screen.ScanReview.route,
+                    enterTransition = { sheetEnter },
+                    popExitTransition = { sheetExit },
+                ) {
+                    ScanReviewView(
+                        onBack = { navController.popBackStack() },
+                        onRetryCamera = { navController.popBackStack() },
+                        onManualEntry = {
+                            navController.popBackStack(Screen.ScanCamera.route, inclusive = true)
+                            navController.navigate(Screen.AddEditMedication.createRoute())
+                        },
+                        onSaved = {
+                            navController.popBackStack(Screen.ScanCamera.route, inclusive = true)
+                            navController.goToTab(Tab.BOXES, settings.profile)
+                        },
+                        onDuplicate = {
+                            navController.popBackStack(Screen.ScanCamera.route, inclusive = true)
+                            navController.navigate(Screen.Duplicate.route)
+                        },
                     )
                 }
                 composable(
@@ -525,8 +590,9 @@ fun ULSCareApp(
                 onAction = { action ->
                     plusOpen = false
                     when (action.id) {
-                        "photo_box", "scan_code", "prescription" ->
-                            Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
+                        "photo_box" -> navController.navigate(Screen.ScanCamera.createRoute(ScanMode.BOX))
+                        "scan_code" -> navController.navigate(Screen.ScanCamera.createRoute(ScanMode.CODE))
+                        "prescription" -> navController.navigate(Screen.ScanCamera.createRoute(ScanMode.PRESCRIPTION))
                         "ask" ->
                             Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show()
                         "log_intake" -> navController.navigate(Screen.History.route)
@@ -563,6 +629,10 @@ sealed class Screen(val route : String) {
             if (medicationId.isNullOrBlank()) "medication_edit"
             else "medication_edit?medicationId=${android.net.Uri.encode(medicationId)}"
     }
+    object ScanCamera : Screen("scan_camera?mode={mode}") {
+        fun createRoute(mode : ScanMode = ScanMode.CODE) = "scan_camera?mode=${mode.routeArg}"
+    }
+    object ScanReview : Screen("scan_review")
     object Duplicate : Screen("duplicate")
     object Questions : Screen("questions")
     object AppointmentEdit : Screen("appointment_edit?appointmentId={appointmentId}") {
@@ -589,7 +659,22 @@ fun NavHostController.goHome(profile : Profile) {
 }
 
 // Troca de separador sem empilhar ecrãs, guardando o estado de cada um.
+// Se estivermos num ecrã secundário com doca (ex.: Stock), descartamo-lo primeiro
+// para não prender o separador raiz (Hoje) nesse ecrã ao voltar.
 fun NavHostController.goToTab(tab : Tab, profile : Profile) {
+    val currentRoute = currentBackStackEntry?.destination?.route
+    if (Tab.fromRoute(currentRoute) == null) {
+        popBackStack(profile.homeRoute, inclusive = false)
+    }
+    if (tab.route == profile.homeRoute) {
+        if (!popBackStack(profile.homeRoute, inclusive = false)) {
+            navigate(profile.homeRoute) {
+                popUpTo(graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+        return
+    }
     navigate(tab.route) {
         popUpTo(profile.homeRoute) { saveState = true }
         launchSingleTop = true

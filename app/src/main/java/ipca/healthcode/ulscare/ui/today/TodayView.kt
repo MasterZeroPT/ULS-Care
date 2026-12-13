@@ -1,6 +1,11 @@
 package ipca.healthcode.ulscare.ui.today
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +52,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.app.ActivityCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +62,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -71,8 +81,11 @@ import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.models.DoseOccurrence
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.Medication
+import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.reminders.ReminderScheduler
 import ipca.healthcode.ulscare.repositories.LessonsRepository
+import ipca.healthcode.ulscare.ui.lock.findActivity
 import ipca.healthcode.ulscare.toHeaderDate
 import ipca.healthcode.ulscare.toMinutesOfDay
 import ipca.healthcode.ulscare.toTimeHHmm
@@ -132,6 +145,22 @@ fun TodayView(
 
     val scrollState = rememberScrollState()
     TrackDockScroll(scrollState)
+    val context = LocalContext.current
+    var notifGranted by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
+    var notifRequested by rememberSaveable { mutableStateOf(false) }
+    var notifPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifGranted = granted
+        notifRequested = true
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notifGranted = ReminderScheduler.hasNotificationPermission(context)
+    }
+    val showNotifPrompt = settings.profile == Profile.ADULTO &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !notifGranted &&
+        !notifPromptDismissed &&
+        uiState.activeRegularMeds.isNotEmpty()
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -220,6 +249,27 @@ fun TodayView(
                             onSnooze = { viewModel.snooze20Min(dose) },
                             onNotTaken = { onNotTaken(dose.medication.id, dose.date, dose.time) },
                             modifier = Modifier.staggerItem(0)
+                        )
+                    }
+
+                    if (showNotifPrompt) {
+                        Spacer(Modifier.height(14.dp))
+                        NotificationPromptCard(
+                            onActivate = {
+                                val activity = context.findActivity()
+                                val permanentlyDenied = notifRequested &&
+                                    activity != null &&
+                                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                                        activity,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    )
+                                if (permanentlyDenied) {
+                                    ReminderScheduler.openNotificationSettings(context)
+                                } else {
+                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onDismiss = { notifPromptDismissed = true }
                         )
                     }
 
@@ -403,7 +453,10 @@ private fun DoseHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(momentLabel, style = Uls.type.foot, color = colors.ink3)
-                SpeakIconButton(speechText = speechText)
+                SpeakIconButton(
+                    speechText = speechText,
+                    contentDescription = "Ouvir próxima toma",
+                )
             }
         }
 
@@ -465,12 +518,13 @@ private fun DoseHeroCard(
         AnimatedContent(
             targetState = intake,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+                ((fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(150)))
+                    .using(SizeTransform(clip = false))
             },
             label = "doseActions"
         ) { currentIntake ->
             if (currentIntake == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton(
                         text = "Já tomei",
                         icon = R.drawable.ph_check_bold,
@@ -662,13 +716,13 @@ private fun LeafletCarouselDeck(
                 modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val tip = tips[page]
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                val scale = 1f - 0.04f * pageOffset.coerceIn(0f, 1f)
                 UlsCard(
                     onClick = { onOpenGuide(tip.guideId) },
                     shape = SquircleShape(24.dp),
                     contentPadding = 16.dp,
                     modifier = Modifier.graphicsLayer {
+                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                        val scale = 1f - 0.04f * pageOffset.coerceIn(0f, 1f)
                         scaleX = scale
                         scaleY = scale
                     }
@@ -722,13 +776,14 @@ private fun LeafletCarouselDeck(
             }
         }
         Spacer(Modifier.height(4.dp))
+        val activePage by remember { derivedStateOf { pagerState.currentPage } }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(tips.size) { index ->
-                val active = index == pagerState.currentPage
+                val active = index == activePage
                 Box(
                     Modifier
                         .padding(horizontal = 3.dp)
@@ -882,6 +937,60 @@ private fun NextUpRow(
             Text(subtitle, style = Uls.type.foot, color = colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(painterResource(R.drawable.ph_caret_right_bold), contentDescription = null, tint = colors.ink3, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun NotificationPromptCard(
+    onActivate : () -> Unit,
+    onDismiss : () -> Unit,
+) {
+    val colors = Uls.colors
+    UlsCard(shape = SquircleShape(22.dp), contentPadding = 16.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(SquircleShape(12.dp))
+                    .background(colors.orangeTint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ph_bell_fill),
+                    contentDescription = null,
+                    tint = colors.orange,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = "Ative as notificações para receber os lembretes das suas tomas",
+                style = Uls.type.bodyStrong,
+                color = colors.ink,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PrimaryButton(
+                text = "Ativar",
+                compact = true,
+                onClick = onActivate,
+                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+            )
+            SecondaryButton(
+                text = "Agora não",
+                compact = true,
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+            )
+        }
     }
 }
 

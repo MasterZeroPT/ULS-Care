@@ -48,7 +48,7 @@ class IntakeRepositoryTest {
         intakeDao = FakeIntakeDao()
         clock = FakeClock()
         reminderSync = FakeReminderSync()
-        repository = IntakeRepository(medDao, intakeDao, settingsRepo, clock, reminderSync)
+        repository = IntakeRepository(medDao, intakeDao, settingsRepo, clock, reminderSync, FakeTransactionRunner())
     }
 
     @After
@@ -136,5 +136,49 @@ class IntakeRepositoryTest {
         clock.now += IntakeRepository.SNOOZE_MILLIS + 1_000L
         val afterExpiry = repository.observeTodayDoses().first()
         assertNull(afterExpiry.first().snoozedUntilMillis)
+    }
+
+    @Test
+    fun registarComStockZeroEDesfazerOuMudarEstadoNaoCriaStockFantasma() = runBlocking {
+        val med = Medication(
+            id = "m1",
+            name = "Metformina",
+            activeIngredient = "Metformina",
+            dose = "1 comp.",
+            times = listOf("20:00"),
+            stockQty = 0,
+        )
+        medDao.upsert(MedicationEntity.fromModel(med))
+        val today = clock.todayDate()
+
+        repository.register("m1", today, "20:00", IntakeStatus.TOMADA)
+        assertEquals(0, medDao.getByIdOnce("m1")?.stockQty)
+
+        repository.undo("m1", today, "20:00")
+        assertEquals(0, medDao.getByIdOnce("m1")?.stockQty)
+
+        repository.register("m1", today, "20:00", IntakeStatus.TOMADA)
+        repository.register("m1", today, "20:00", IntakeStatus.NAO_TOMADA, reason = "Engano")
+        assertEquals(0, medDao.getByIdOnce("m1")?.stockQty)
+    }
+
+    @Test
+    fun observeTodayDosesReageAViradaDaMeiaNoite() = runBlocking {
+        val med = Medication(
+            id = "m1",
+            name = "Metformina",
+            activeIngredient = "Metformina",
+            dose = "1 comp.",
+            times = listOf("08:00"),
+            stockQty = 10,
+        )
+        medDao.upsert(MedicationEntity.fromModel(med))
+        val day1 = clock.todayDate()
+        val flow = repository.observeTodayDoses()
+        assertEquals(day1, flow.first().single().date)
+
+        clock.now += 24L * 60L * 60L * 1000L
+        val day2 = clock.todayDate()
+        assertEquals(day2, flow.first().single().date)
     }
 }

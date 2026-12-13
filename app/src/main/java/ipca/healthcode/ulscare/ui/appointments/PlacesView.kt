@@ -236,18 +236,12 @@ fun PlacesView(
     }
 }
 
-// Valores cromáticos do mapa esquemático do mockup (places).
-private object PlacesMapPalette {
-    val lightBg = Color(0xFFEFECE4)
-    val lightRoad = Color(0xFFFFFFFF)
-    val markerInk = Color(0xFFFFFFFF)
-}
-
 @Composable
 private fun PlacesMapCard() {
     val colors = Uls.colors
-    val mapBg = if (colors.isDark) colors.surface2 else PlacesMapPalette.lightBg
-    val roadColor = if (colors.isDark) colors.surface else PlacesMapPalette.lightRoad
+    val mapBg = colors.mapBg
+    val roadColor = colors.mapRoad
+    val markerInk = Color.White
 
     UlsCard(contentPadding = 0.dp) {
         Box(
@@ -290,7 +284,7 @@ private fun PlacesMapCard() {
                     lineTo(casaCenter.x - hs * 0.7f, casaCenter.y + 1.dp.toPx())
                     close()
                 }
-                drawPath(housePath, PlacesMapPalette.markerInk)
+                drawPath(housePath, markerInk)
 
                 // Zona Farmácia Central
                 val farmCenter = Offset(w * 0.68f, h * 0.37f)
@@ -302,7 +296,7 @@ private fun PlacesMapCard() {
                     val pw = 12.dp.toPx()
                     val ph = 6.dp.toPx()
                     drawRoundRect(
-                        color = PlacesMapPalette.markerInk,
+                        color = markerInk,
                         topLeft = Offset(farmCenter.x - pw / 2f, farmCenter.y - ph / 2f),
                         size = Size(pw, ph),
                         cornerRadius = CornerRadius(ph / 2f, ph / 2f)
@@ -318,8 +312,8 @@ private fun PlacesMapCard() {
 
                 // Cruz USF
                 val cross = 5.dp.toPx()
-                drawLine(PlacesMapPalette.markerInk, Offset(usfCenter.x - cross, usfCenter.y), Offset(usfCenter.x + cross, usfCenter.y), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(PlacesMapPalette.markerInk, Offset(usfCenter.x, usfCenter.y - cross), Offset(usfCenter.x, usfCenter.y + cross), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(markerInk, Offset(usfCenter.x - cross, usfCenter.y), Offset(usfCenter.x + cross, usfCenter.y), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(markerInk, Offset(usfCenter.x, usfCenter.y - cross), Offset(usfCenter.x, usfCenter.y + cross), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
             }
 
             // Ícones dentro dos marcadores Casa e Farmácia

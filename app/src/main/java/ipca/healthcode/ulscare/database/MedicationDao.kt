@@ -1,9 +1,8 @@
 package ipca.healthcode.ulscare.database
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import ipca.healthcode.ulscare.models.MedicationStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -22,10 +21,11 @@ interface MedicationDao {
     @Query("SELECT * FROM medications WHERE id = :id LIMIT 1")
     suspend fun getByIdOnce(id : String) : MedicationEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // @Upsert faz UPDATE em conflito sem disparar DELETE + CASCADE nas tomas (intakes).
+    @Upsert
     suspend fun upsert(entity : MedicationEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(entities : List<MedicationEntity>)
 
     @Query("UPDATE medications SET status = :status WHERE id = :id")

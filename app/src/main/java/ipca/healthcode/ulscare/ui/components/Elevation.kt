@@ -20,11 +20,8 @@ import ipca.healthcode.ulscare.ui.theme.Uls
 // Mantém apenas 1 dropShadow calibrada + clip + drawWithCache (preenchimento + aresta de luz
 // em cache, zero passes innerShadow) para fluidez estável a 120Hz.
 
-private val LightShadowBase = Color(0xFF101413)
 private val LightCardRimTop = Color.White
 private val LightCardRimUpper = Color.White.copy(alpha = 0.45f)
-private val LightCardRimLower = Color(0xFF101413).copy(alpha = 0.04f)
-private val LightCardRimBottom = Color(0xFF101413).copy(alpha = 0.075f)
 
 private val DarkCardRimTop = Color.White.copy(alpha = 0.17f)
 private val DarkCardRimUpper = Color.White.copy(alpha = 0.06f)
@@ -46,20 +43,20 @@ fun Modifier.cardElevation(
             this.dropShadow(
                 shape = shape,
                 shadow = Shadow(
-                    radius = if (hi) 24.dp else 18.dp,
-                    spread = (-8).dp,
-                    color = Color.Black.copy(alpha = if (hi) 0.45f else 0.34f),
-                    offset = DpOffset(0.dp, if (hi) 12.dp else 8.dp),
+                    radius = if (hi) 15.dp else 11.dp,
+                    spread = (-4).dp,
+                    color = Color.Black.copy(alpha = if (hi) 0.38f else 0.28f),
+                    offset = DpOffset(0.dp, if (hi) 6.dp else 4.dp),
                 )
             )
         } else {
             this.dropShadow(
                 shape = shape,
                 shadow = Shadow(
-                    radius = if (hi) 22.dp else 15.dp,
-                    spread = if (hi) (-9).dp else (-6).dp,
-                    color = LightShadowBase.copy(alpha = if (hi) 0.11f else 0.07f),
-                    offset = DpOffset(0.dp, if (hi) 9.dp else 5.dp),
+                    radius = if (hi) 14.dp else 10.dp,
+                    spread = (-4).dp,
+                    color = colors.shadow.copy(alpha = if (hi) 0.09f else 0.06f),
+                    offset = DpOffset(0.dp, if (hi) 5.dp else 3.dp),
                 )
             )
         }
@@ -88,8 +85,8 @@ fun Modifier.cardElevation(
                 Brush.verticalGradient(
                     0f to LightCardRimTop,
                     0.30f to LightCardRimUpper,
-                    0.70f to LightCardRimLower,
-                    1f to LightCardRimBottom,
+                    0.70f to colors.shadow.copy(alpha = 0.04f),
+                    1f to colors.shadow.copy(alpha = 0.075f),
                 )
             }
             val rimStroke = Stroke(width = 1.5.dp.toPx())
@@ -112,10 +109,10 @@ fun Modifier.primaryButtonElevation(
         this.dropShadow(
             shape = shape,
             shadow = Shadow(
-                radius = 18.dp,
-                spread = (-8).dp,
-                color = accent.copy(alpha = 0.44f),
-                offset = DpOffset(0.dp, 8.dp),
+                radius = 10.dp,
+                spread = (-4).dp,
+                color = accent.copy(alpha = 0.28f),
+                offset = DpOffset(0.dp, 4.dp),
             )
         )
     } else this

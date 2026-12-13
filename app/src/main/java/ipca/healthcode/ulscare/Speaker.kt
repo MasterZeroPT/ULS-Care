@@ -54,8 +54,8 @@ object Speaker {
             _isSpeaking.value = false
             return
         }
-        _isSpeaking.value = true
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ulscare")
+        val result = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ulscare")
+        _isSpeaking.value = (result == TextToSpeech.SUCCESS)
     }
 
     fun stop() {

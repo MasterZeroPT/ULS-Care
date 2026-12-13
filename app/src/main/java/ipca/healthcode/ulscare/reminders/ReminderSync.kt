@@ -12,7 +12,7 @@ interface ReminderSync {
     fun scheduleAll(medications : List<Medication>)
     fun schedule(medication : Medication)
     fun cancel(medication : Medication)
-    fun snooze20Min(medication : Medication, time : String)
+    fun snooze20Min(medication : Medication, date : String, time : String)
     fun cancelSnooze(medicationId : String, time : String)
 }
 
@@ -34,12 +34,13 @@ class AndroidReminderSync @Inject constructor(
         ReminderScheduler.cancel(context, medication)
     }
 
-    override fun snooze20Min(medication : Medication, time : String) {
+    override fun snooze20Min(medication : Medication, date : String, time : String) {
         ReminderScheduler.snooze20Min(
             context = context,
             medicationId = medication.id,
             medicationName = medication.activeIngredient.ifBlank { medication.name },
             dose = medication.dose,
+            date = date,
             time = time,
             nowMillis = clock.nowMillis(),
         )

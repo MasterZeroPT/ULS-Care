@@ -1,5 +1,6 @@
 package ipca.healthcode.ulscare
 
+import ipca.healthcode.ulscare.database.DatabaseTransactionRunner
 import ipca.healthcode.ulscare.database.IntakeDao
 import ipca.healthcode.ulscare.database.IntakeEntity
 import ipca.healthcode.ulscare.database.MedicationDao
@@ -129,10 +130,15 @@ class FakeQuestionDao : QuestionDao {
     }
 }
 
+class FakeTransactionRunner : DatabaseTransactionRunner {
+    override suspend fun <T> runInTransaction(block : suspend () -> T) : T = block()
+}
+
 class FakeReminderSync : ReminderSync {
     val scheduled = mutableListOf<Medication>()
     val cancelled = mutableListOf<Medication>()
     val snoozed = mutableListOf<Pair<String, String>>()
+    val snoozedDates = mutableListOf<String>()
     val cancelledSnoozes = mutableListOf<Pair<String, String>>()
     val scheduleAllCalls = mutableListOf<List<Medication>>()
 
@@ -148,8 +154,9 @@ class FakeReminderSync : ReminderSync {
         cancelled += medication
     }
 
-    override fun snooze20Min(medication : Medication, time : String) {
+    override fun snooze20Min(medication : Medication, date : String, time : String) {
         snoozed += medication.id to time
+        snoozedDates += date
     }
 
     override fun cancelSnooze(medicationId : String, time : String) {

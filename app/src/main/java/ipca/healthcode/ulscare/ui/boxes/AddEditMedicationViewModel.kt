@@ -14,6 +14,7 @@ import ipca.healthcode.ulscare.toMinutesOfDay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 data class AddEditMedicationViewState(
@@ -22,6 +23,7 @@ data class AddEditMedicationViewState(
     val activeIngredient : String = "",
     val strength : String = "",
     val purpose : String = "",
+    val form : String = "",
     val dose : String = "",
     val instructions : String = "",
     val asNeeded : Boolean = false,
@@ -29,8 +31,12 @@ data class AddEditMedicationViewState(
     val times : List<String> = listOf("08:00"),
     val newTimeInput : String = "",
     val stockQtyText : String = "20",
+    val stockAlertAt : Int = 7,
     val status : MedicationStatus = MedicationStatus.ATIVO,
     val colorHex : Long = 0xFF1A5F54L,
+    val photoText : String = "",
+    val barcodeGtin : String? = null,
+    val source : String = "Registo manual",
     val createdAt : Long = 0L,
     val error : String? = null,
     val isEditing : Boolean = false,
@@ -57,14 +63,19 @@ class AddEditMedicationViewModel @Inject constructor(
                 activeIngredient = med.activeIngredient,
                 strength = med.strength,
                 purpose = med.purpose,
+                form = med.form,
                 dose = med.dose,
                 instructions = med.instructions,
                 asNeeded = med.asNeeded,
                 moments = med.moments,
                 times = med.times,
                 stockQtyText = med.stockQty.toString(),
+                stockAlertAt = med.stockAlertAt,
                 status = med.status,
                 colorHex = med.colorHex,
+                photoText = med.photoText,
+                barcodeGtin = med.barcodeGtin,
+                source = med.source,
                 createdAt = med.createdAt,
                 isEditing = true,
             )
@@ -126,7 +137,7 @@ class AddEditMedicationViewModel @Inject constructor(
             _uiState.value = s.copy(error = "Escreva a hora no formato HH:mm (ex.: 14:30).")
             return
         }
-        val formatted = "%02d:%02d".format(mins / 60, mins % 60)
+        val formatted = "%02d:%02d".format(Locale.ROOT, mins / 60, mins % 60)
         _uiState.value = s.copy(
             times = (s.times + formatted).distinct().sorted(),
             newTimeInput = "",
@@ -165,6 +176,7 @@ class AddEditMedicationViewModel @Inject constructor(
             activeIngredient = ingredient,
             strength = s.strength.trim(),
             purpose = s.purpose.trim(),
+            form = s.form,
             dose = s.dose.trim(),
             instructions = s.instructions.trim(),
             moments = if (s.asNeeded) emptyList() else s.moments,
@@ -172,8 +184,11 @@ class AddEditMedicationViewModel @Inject constructor(
             asNeeded = s.asNeeded,
             status = s.status,
             stockQty = s.stockQtyText.toIntOrNull() ?: 0,
+            stockAlertAt = s.stockAlertAt,
             colorHex = s.colorHex,
-            source = "Registo manual",
+            photoText = s.photoText,
+            barcodeGtin = s.barcodeGtin,
+            source = s.source.ifBlank { "Registo manual" },
             createdAt = s.createdAt,
         )
 

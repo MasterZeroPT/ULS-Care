@@ -2,6 +2,7 @@ package ipca.healthcode.ulscare.repositories
 
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -44,7 +45,7 @@ object PinHash {
         return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).encoded
     }
 
-    private fun ByteArray.toHex() : String = joinToString("") { "%02x".format(it) }
+    private fun ByteArray.toHex() : String = joinToString("") { "%02x".format(Locale.ROOT, it) }
 
     private fun String.fromHex() : ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }

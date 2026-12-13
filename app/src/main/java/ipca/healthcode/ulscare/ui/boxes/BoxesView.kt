@@ -1,6 +1,5 @@
 package ipca.healthcode.ulscare.ui.boxes
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -40,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +56,7 @@ import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.ocr.ScanMode
 import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GroupedList
@@ -87,13 +86,13 @@ fun BoxesView(
     onProfile : () -> Unit,
     onMedicationDetail : (String) -> Unit,
     onAddMedication : () -> Unit,
+    onScanCamera : (ScanMode) -> Unit = {},
     onStock : () -> Unit,
     onDuplicateCheck : () -> Unit,
 ) {
     val viewModel : BoxesViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
     val colors = Uls.colors
-    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     var photoSheetOpen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -178,7 +177,7 @@ fun BoxesView(
                         leadingIcon = { Icon(painterResource(R.drawable.ph_camera_fill), contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             menuOpen = false
-                            Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
+                            onScanCamera(ScanMode.BOX)
                         }
                     )
                 }
@@ -300,19 +299,39 @@ fun BoxesView(
                     Spacer(Modifier.height(14.dp))
                     GroupedList {
                         ListRow(
-                            title = "Fotografar caixa ou receita (Fase 2)",
-                            subtitle = "Leitura automática por câmara e código de barras",
-                            leading = { SettingsIcon(R.drawable.ph_camera_fill, colors.ink2) },
+                            title = "Ler código da caixa",
+                            subtitle = "DataMatrix ou código de barras EAN-13 (mais rápido)",
+                            leading = { SettingsIcon(R.drawable.ph_barcode_bold, colors.accent) },
                             onClick = {
                                 photoSheetOpen = false
-                                Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
+                                onScanCamera(ScanMode.CODE)
+                            }
+                        )
+                        RowDivider(startIndent = 62.dp)
+                        ListRow(
+                            title = "Fotografar caixa ou frasco",
+                            subtitle = "Lê o nome e a dose na frente da embalagem",
+                            leading = { SettingsIcon(R.drawable.ph_camera_fill, colors.settingsBlue) },
+                            onClick = {
+                                photoSheetOpen = false
+                                onScanCamera(ScanMode.BOX)
+                            }
+                        )
+                        RowDivider(startIndent = 62.dp)
+                        ListRow(
+                            title = "Fotografar receita",
+                            subtitle = "Remove dados pessoais automaticamente no telemóvel",
+                            leading = { SettingsIcon(R.drawable.ph_file_text_fill, colors.settingsOrange) },
+                            onClick = {
+                                photoSheetOpen = false
+                                onScanCamera(ScanMode.PRESCRIPTION)
                             }
                         )
                         RowDivider(startIndent = 62.dp)
                         ListRow(
                             title = "Escrever à mão",
                             subtitle = "Preencher nome, dose e horários manualmente",
-                            leading = { SettingsIcon(R.drawable.ph_plus_bold, colors.accent) },
+                            leading = { SettingsIcon(R.drawable.ph_pencil_simple_fill, colors.settingsTeal) },
                             onClick = {
                                 photoSheetOpen = false
                                 onAddMedication()
