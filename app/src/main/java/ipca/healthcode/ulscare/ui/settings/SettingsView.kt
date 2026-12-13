@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -46,6 +47,7 @@ import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.reminders.ReminderScheduler
+import ipca.healthcode.ulscare.ui.lock.findActivity
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GroupedList
@@ -74,19 +76,17 @@ fun SettingsView(
     // o nome é editado aqui e só se grava ao sair do campo / fechar
     var name by remember(settings.name) { mutableStateOf(settings.name) }
 
-    fun hasNotificationPermission() : Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-
-    var notifGranted by remember { mutableStateOf(hasNotificationPermission()) }
+    var notifGranted by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
+    var notifRequested by rememberSaveable { mutableStateOf(false) }
     var exactGranted by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
     var confirmResetDemo by remember { mutableStateOf(false) }
     var confirmClearAll by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifGranted = granted
+        notifRequested = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notifGranted = hasNotificationPermission()
+        notifGranted = ReminderScheduler.hasNotificationPermission(context)
         exactGranted = ReminderScheduler.canScheduleExactAlarms(context)
     }
 
@@ -208,7 +208,18 @@ fun SettingsView(
                 leading = { SettingsIcon(R.drawable.ph_bell_fill, colors.settingsOrange) },
                 onClick = {
                     if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        val activity = context.findActivity()
+                        val permanentlyDenied = notifRequested &&
+                            activity != null &&
+                            !ActivityCompat.shouldShowRequestPermissionRationale(
+                                activity,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
+                        if (permanentlyDenied) {
+                            ReminderScheduler.openNotificationSettings(context)
+                        } else {
+                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                     } else if (!exactGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         context.startActivity(
                             Intent(

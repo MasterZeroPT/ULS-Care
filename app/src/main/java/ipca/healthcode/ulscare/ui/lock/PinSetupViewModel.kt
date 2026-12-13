@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.repositories.PinHash
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class PinSetupViewState(
@@ -51,7 +53,7 @@ class PinSetupViewModel @Inject constructor(
             pin != state.first ->
                 _uiState.value = PinSetupViewState(error = MISMATCH)
             else -> viewModelScope.launch {
-                settingsRepository.setPin(pin)
+                withContext(Dispatchers.Default) { settingsRepository.setPin(pin) }
                 _uiState.value = _uiState.value.copy(done = true)
             }
         }

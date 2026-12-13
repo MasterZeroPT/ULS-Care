@@ -13,6 +13,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.util.concurrent.Executor
 
 // Leitura 100 % local com ML Kit (DataMatrix / EAN-13 e OCR Latin).
 // Fecha cada ImageProxy imediatamente após leitura; nenhuma imagem é guardada ou enviada.
@@ -83,37 +84,41 @@ class LocalScanAnalyzer {
         context : Context,
         uri : Uri,
         mode : ScanMode,
+        analysisExecutor : Executor,
+        mainExecutor : Executor,
         onBarcode : (ParsedBarcode) -> Unit,
         onText : (String) -> Unit,
         onError : (Throwable) -> Unit,
     ) {
-        val image = try {
-            InputImage.fromFilePath(context, uri)
-        } catch (e : Exception) {
-            onError(e)
-            return
-        }
-        if (mode == ScanMode.CODE) {
-            barcodeScanner.process(image)
-                .addOnSuccessListener { barcodes ->
-                    val parsed = barcodes.firstNotNullOfOrNull { barcode ->
-                        val raw = barcode.rawValue ?: return@firstNotNullOfOrNull null
-                        BarcodeParser.parse(raw, isDataMatrix = barcode.format == Barcode.FORMAT_DATA_MATRIX)
+        analysisExecutor.execute {
+            val image = try {
+                InputImage.fromFilePath(context, uri)
+            } catch (e : Exception) {
+                mainExecutor.execute { onError(e) }
+                return@execute
+            }
+            if (mode == ScanMode.CODE) {
+                barcodeScanner.process(image)
+                    .addOnSuccessListener(mainExecutor) { barcodes ->
+                        val parsed = barcodes.firstNotNullOfOrNull { barcode ->
+                            val raw = barcode.rawValue ?: return@firstNotNullOfOrNull null
+                            BarcodeParser.parse(raw, isDataMatrix = barcode.format == Barcode.FORMAT_DATA_MATRIX)
+                        }
+                        if (parsed != null) {
+                            onBarcode(parsed)
+                        } else {
+                            // Se não encontrou código na imagem escolhida, tenta OCR como Plano B.
+                            textRecognizer.process(image)
+                                .addOnSuccessListener(mainExecutor) { onText(it.text) }
+                                .addOnFailureListener(mainExecutor) { onError(it) }
+                        }
                     }
-                    if (parsed != null) {
-                        onBarcode(parsed)
-                    } else {
-                        // Se não encontrou código na imagem escolhida, tenta OCR como Plano B.
-                        textRecognizer.process(image)
-                            .addOnSuccessListener { onText(it.text) }
-                            .addOnFailureListener { onError(it) }
-                    }
-                }
-                .addOnFailureListener { onError(it) }
-        } else {
-            textRecognizer.process(image)
-                .addOnSuccessListener { onText(it.text) }
-                .addOnFailureListener { onError(it) }
+                    .addOnFailureListener(mainExecutor) { onError(it) }
+            } else {
+                textRecognizer.process(image)
+                    .addOnSuccessListener(mainExecutor) { onText(it.text) }
+                    .addOnFailureListener(mainExecutor) { onError(it) }
+            }
         }
     }
 

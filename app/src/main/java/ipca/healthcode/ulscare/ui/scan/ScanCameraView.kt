@@ -140,8 +140,13 @@ fun ScanCameraView(
     }
 
     val analyzer = remember { LocalScanAnalyzer() }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
     DisposableEffect(Unit) {
-        onDispose { analyzer.close() }
+        onDispose {
+            analyzer.close()
+            analysisExecutor.shutdown()
+        }
     }
 
     // Photo Picker do sistema (funciona sem pedir permissão extra de armazenamento nem de câmara).
@@ -154,6 +159,8 @@ fun ScanCameraView(
             context = context,
             uri = uri,
             mode = uiState.mode,
+            analysisExecutor = analysisExecutor,
+            mainExecutor = mainExecutor,
             onBarcode = { parsed ->
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 viewModel.onBarcodeDetected(parsed, onReadyForReview)
@@ -201,13 +208,7 @@ fun ScanCameraView(
 
     val cameraRef = remember { mutableStateOf<Camera?>(null) }
     val imageCaptureRef = remember { mutableStateOf<ImageCapture?>(null) }
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val frameBusy = remember { AtomicBoolean(false) }
-    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-
-    DisposableEffect(Unit) {
-        onDispose { analysisExecutor.shutdown() }
-    }
 
     LaunchedEffect(uiState.torchOn, cameraRef.value) {
         runCatching { cameraRef.value?.cameraControl?.enableTorch(uiState.torchOn) }

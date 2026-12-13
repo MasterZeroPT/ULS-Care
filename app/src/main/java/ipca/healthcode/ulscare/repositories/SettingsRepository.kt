@@ -10,9 +10,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.models.UserSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,14 +92,16 @@ class SettingsRepository @Inject constructor(
     // Liga o bloqueio com um PIN novo (ou muda o PIN). Guarda só o hash.
     suspend fun setPin(pin : String) {
         require(PinHash.isValid(pin))
+        val hash = withContext(Dispatchers.Default) { PinHash.create(pin) }
         dataStore.edit { prefs ->
-            prefs[Keys.PIN_HASH] = PinHash.create(pin)
+            prefs[Keys.PIN_HASH] = hash
             prefs[Keys.APP_LOCK] = true
         }
     }
 
     suspend fun checkPin(pin : String) : Boolean {
-        return PinHash.matches(pin, dataStore.data.first()[Keys.PIN_HASH])
+        val stored = dataStore.data.first()[Keys.PIN_HASH]
+        return withContext(Dispatchers.Default) { PinHash.matches(pin, stored) }
     }
 
     // Enganos no PIN ficam guardados: fechar a app não dá mais tentativas.

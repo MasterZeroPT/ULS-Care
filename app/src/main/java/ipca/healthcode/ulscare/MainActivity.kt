@@ -1,6 +1,7 @@
 package ipca.healthcode.ulscare
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -124,6 +125,13 @@ class MainActivity : FragmentActivity() {
             // enquanto o DataStore não é lido, só o fundo (evita abrir no ecrã errado)
             val current = settings
             if (current != null && locked != null) {
+                LaunchedEffect(current.appLock) {
+                    if (current.appLock) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                }
                 ULSCareTheme(settings = current) {
                     // ícones da barra de estado escuros no tema claro e claros no escuro
                     val dark = Uls.colors.isDark

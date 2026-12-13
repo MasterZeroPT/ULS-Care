@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.repositories.PinHash
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class LockViewState(
@@ -69,7 +71,8 @@ class LockViewModel @Inject constructor(
 
     private fun check(pin : String) {
         viewModelScope.launch {
-            if (settingsRepository.checkPin(pin)) {
+            val valid = withContext(Dispatchers.Default) { settingsRepository.checkPin(pin) }
+            if (valid) {
                 unlock()
                 return@launch
             }

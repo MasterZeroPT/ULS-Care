@@ -3,6 +3,7 @@ package ipca.healthcode.ulscare
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -65,7 +66,7 @@ class ScanFlowTest {
     fun navegarParaStockDepoisConsultasEVoltarAHojeNaoFicaPresoEmStock() {
         enterAdulto()
         waitForText("Em casa")
-        compose.onNodeWithText("Em casa").performScrollTo().performClick()
+        compose.onNode(hasText("Em casa") and hasClickAction()).performScrollTo().performClick()
         waitForText("Quanto tenho em casa")
 
         clickDockTab("Consultas")
