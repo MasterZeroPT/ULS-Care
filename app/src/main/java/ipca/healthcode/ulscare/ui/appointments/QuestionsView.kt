@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.models.Question
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.FormScaffold
@@ -26,6 +27,9 @@ import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.TextButtonLink
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -35,6 +39,28 @@ fun QuestionsView(
 ) {
     val viewModel : QuestionsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    QuestionsContent(
+        uiState = uiState,
+        onBack = onBack,
+        onDraftChange = viewModel::updateDraft,
+        onAddQuestion = viewModel::addQuestion,
+        onToggleDone = viewModel::toggleDone,
+        onDelete = viewModel::delete,
+        onSummary = onSummary,
+    )
+}
+
+@Composable
+fun QuestionsContent(
+    uiState : QuestionsViewState,
+    onBack : () -> Unit = {},
+    onDraftChange : (String) -> Unit = {},
+    onAddQuestion : () -> Unit = {},
+    onToggleDone : (Question) -> Unit = {},
+    onDelete : (String) -> Unit = {},
+    onSummary : () -> Unit = {},
+) {
     val colors = Uls.colors
 
     FormScaffold(title = "Dúvidas", onBack = onBack) {
@@ -76,10 +102,10 @@ fun QuestionsView(
             UlsTextField(
                 label = "Nova dúvida",
                 value = uiState.draft,
-                onValueChange = viewModel::updateDraft,
+                onValueChange = onDraftChange,
                 placeholder = "Ex.: Posso tomar com o pequeno-almoço?",
                 imeAction = ImeAction.Done,
-                onImeAction = viewModel::addQuestion
+                onImeAction = onAddQuestion
             )
             uiState.error?.let { err ->
                 Spacer(Modifier.height(10.dp))
@@ -89,7 +115,7 @@ fun QuestionsView(
             SecondaryButton(
                 text = "Guardar dúvida",
                 icon = R.drawable.ph_plus_bold,
-                onClick = viewModel::addQuestion,
+                onClick = onAddQuestion,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -139,12 +165,12 @@ fun QuestionsView(
                         ) {
                             TextButtonLink(
                                 text = if (question.done) "Reabrir pergunta" else "Marcar como esclarecida",
-                                onClick = { viewModel.toggleDone(question) }
+                                onClick = { onToggleDone(question) }
                             )
                             TextButtonLink(
                                 text = "Remover",
                                 color = colors.red,
-                                onClick = { viewModel.delete(question.id) }
+                                onClick = { onDelete(question.id) }
                             )
                         }
                     }
@@ -157,6 +183,18 @@ fun QuestionsView(
             text = "Ver dúvidas no resumo da consulta",
             icon = R.drawable.ph_printer_fill,
             onClick = onSummary
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun QuestionsViewPreview() {
+    ULSCareTheme {
+        QuestionsContent(
+            uiState = QuestionsViewState(
+                questions = PreviewFixtures.questions,
+            )
         )
     }
 }

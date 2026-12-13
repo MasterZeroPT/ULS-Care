@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.models.DayMoment
+import ipca.healthcode.ulscare.ocr.ScanMode
+import ipca.healthcode.ulscare.ocr.ScanOrigin
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.Capsule
 import ipca.healthcode.ulscare.ui.components.FormScaffold
@@ -47,6 +49,8 @@ import ipca.healthcode.ulscare.ui.components.ToggleRow
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 // Revisão humana obrigatória pós-leitura (fiel ao mockup claro-adult-review.png e diagrama 05).
@@ -61,11 +65,49 @@ fun ScanReviewView(
 ) {
     val viewModel : ScanReviewViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    ScanReviewContent(
+        uiState = uiState,
+        onBack = { viewModel.cancel(onBack) },
+        onRetryCamera = { viewModel.cancel(onRetryCamera) },
+        onManualEntry = { viewModel.cancel(onManualEntry) },
+        onNameChange = viewModel::updateName,
+        onActiveIngredientChange = viewModel::updateActiveIngredient,
+        onStrengthChange = viewModel::updateStrength,
+        onDoseChange = viewModel::updateDose,
+        onAsNeededChange = viewModel::setAsNeeded,
+        onToggleMoment = viewModel::toggleMoment,
+        onToggleHumanConfirmation = viewModel::toggleHumanConfirmation,
+        onConfirmAndCompare = {
+            viewModel.confirmAndCompare(
+                onSaved = onSaved,
+                onDuplicate = onDuplicate,
+            )
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ScanReviewContent(
+    uiState : ScanReviewViewState,
+    onBack : () -> Unit = {},
+    onRetryCamera : () -> Unit = {},
+    onManualEntry : () -> Unit = {},
+    onNameChange : (String) -> Unit = {},
+    onActiveIngredientChange : (String) -> Unit = {},
+    onStrengthChange : (String) -> Unit = {},
+    onDoseChange : (String) -> Unit = {},
+    onAsNeededChange : (Boolean) -> Unit = {},
+    onToggleMoment : (DayMoment) -> Unit = {},
+    onToggleHumanConfirmation : () -> Unit = {},
+    onConfirmAndCompare : () -> Unit = {},
+) {
     val colors = Uls.colors
 
     FormScaffold(
         title = "Conferir a leitura",
-        onBack = { viewModel.cancel(onBack) },
+        onBack = onBack,
         isSheet = true,
     ) {
         // Banner âmbar de revisão obrigatória (claro-adult-review.png)
@@ -125,13 +167,13 @@ fun ScanReviewView(
                     SecondaryButton(
                         text = "Tentar novamente",
                         icon = R.drawable.ph_arrows_clockwise_bold,
-                        onClick = { viewModel.cancel(onRetryCamera) },
+                        onClick = onRetryCamera,
                         compact = true,
                         modifier = Modifier.weight(1f),
                     )
                     SecondaryButton(
                         text = "Escrever à mão",
-                        onClick = { viewModel.cancel(onManualEntry) },
+                        onClick = onManualEntry,
                         compact = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -146,14 +188,14 @@ fun ScanReviewView(
             UlsTextField(
                 label = "Nome comercial na embalagem",
                 value = uiState.name,
-                onValueChange = viewModel::updateName,
+                onValueChange = onNameChange,
                 placeholder = "Ex.: Paracetamol · Caixa D",
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Princípio ativo (substância ativa)",
                 value = uiState.activeIngredient,
-                onValueChange = viewModel::updateActiveIngredient,
+                onValueChange = onActiveIngredientChange,
                 placeholder = "Ex.: Paracetamol",
             )
             Spacer(Modifier.height(4.dp))
@@ -166,14 +208,14 @@ fun ScanReviewView(
             UlsTextField(
                 label = "Dosagem",
                 value = uiState.strength,
-                onValueChange = viewModel::updateStrength,
+                onValueChange = onStrengthChange,
                 placeholder = "Ex.: 500 mg",
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Posologia / Instrução de toma",
                 value = uiState.dose,
-                onValueChange = viewModel::updateDose,
+                onValueChange = onDoseChange,
                 placeholder = "Ex.: 1 comprimido de 8/8h se dor ou febre",
             )
 
@@ -183,7 +225,7 @@ fun ScanReviewView(
                     title = "Toma apenas se necessário",
                     subtitle = "Sem alarme diário (ex.: dor ou febre)",
                     checked = uiState.asNeeded,
-                    onCheckedChange = viewModel::setAsNeeded,
+                    onCheckedChange = onAsNeededChange,
                 )
             }
 
@@ -202,7 +244,7 @@ fun ScanReviewView(
                                 .height(48.dp)
                                 .clip(Capsule)
                                 .background(if (isSelected) colors.accent else colors.fill)
-                                .pressable(onClick = { viewModel.toggleMoment(moment) })
+                                .pressable(onClick = { onToggleMoment(moment) })
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -223,7 +265,7 @@ fun ScanReviewView(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 52.dp)
                     .pressable(
-                        onClick = viewModel::toggleHumanConfirmation,
+                        onClick = onToggleHumanConfirmation,
                         role = Role.Checkbox,
                         pressedScale = 0.99f,
                     )
@@ -276,19 +318,36 @@ fun ScanReviewView(
                 text = "Comparar com a lista existente",
                 icon = R.drawable.ph_shield_check_fill,
                 enabled = uiState.confirmedByHuman,
-                onClick = {
-                    viewModel.confirmAndCompare(
-                        onSaved = onSaved,
-                        onDuplicate = onDuplicate,
-                    )
-                },
+                onClick = onConfirmAndCompare,
             )
             Spacer(Modifier.height(8.dp))
             TextButtonLink(
                 text = "Cancelar",
-                onClick = { viewModel.cancel(onBack) },
+                onClick = onBack,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun ScanReviewViewPreview() {
+    ULSCareTheme {
+        ScanReviewContent(
+            uiState = ScanReviewViewState(
+                origin = ScanOrigin.DATAMATRIX,
+                mode = ScanMode.CODE,
+                name = "Ben-u-ron 500 mg",
+                activeIngredient = "Paracetamol",
+                strength = "500 mg",
+                dose = "1 comprimido de 8/8h se dor ou febre",
+                expiryDate = "09/2027",
+                batchNumber = "L4821A",
+                removedPersonalData = listOf("n.º de utente"),
+                confirmedByHuman = true,
+                hasDraft = true,
+            )
+        )
     }
 }

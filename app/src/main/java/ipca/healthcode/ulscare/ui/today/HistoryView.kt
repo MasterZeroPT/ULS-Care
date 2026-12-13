@@ -63,10 +63,14 @@ import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.MonthCalendarSheet
+import ipca.healthcode.ulscare.ui.components.MonthDaySummary
 import ipca.healthcode.ulscare.ui.components.SectionHeaderWithLink
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -79,9 +83,6 @@ fun HistoryView(
 ) {
     val viewModel : HistoryViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
-    var monthOpen by rememberSaveable { mutableStateOf(false) }
-    var monthOffset by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -90,6 +91,33 @@ fun HistoryView(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
+    HistoryContent(
+        uiState = uiState,
+        onBack = onBack,
+        onSelectDate = viewModel::selectDate,
+        onSetDoseState = viewModel::setDoseState,
+        monthGridProvider = viewModel::monthGrid,
+        onNotTaken = onNotTaken,
+        onGuide = onGuide,
+        onMedicationDetail = onMedicationDetail,
+    )
+}
+
+@Composable
+fun HistoryContent(
+    uiState : HistoryViewState,
+    onBack : () -> Unit = {},
+    onSelectDate : (String?) -> Unit = {},
+    onSetDoseState : (DoseOccurrence, IntakeStatus?) -> Unit = { _, _ -> },
+    monthGridProvider : (year : Int, month : Int) -> Pair<Int, List<MonthDaySummary>> = { _, _ -> 0 to emptyList() },
+    onNotTaken : (medicationId : String, date : String, time : String) -> Unit = { _, _, _ -> },
+    onGuide : (String) -> Unit = {},
+    onMedicationDetail : (String) -> Unit = {},
+) {
+    val colors = Uls.colors
+    var monthOpen by rememberSaveable { mutableStateOf(false) }
+    var monthOffset by rememberSaveable { mutableIntStateOf(0) }
 
     Box(Modifier.fillMaxSize()) {
         FormScaffold(
@@ -116,7 +144,7 @@ fun HistoryView(
                 uiState.weekDays.forEach { day ->
                     WeekJournalCell(
                         day = day,
-                        onClick = if (!day.isFuture) ({ viewModel.selectDate(day.dateKey) }) else null,
+                        onClick = if (!day.isFuture) ({ onSelectDate(day.dateKey) }) else null,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -126,7 +154,7 @@ fun HistoryView(
             SectionHeaderWithLink(
                 title = uiState.selectedDateTitle,
                 linkLabel = if (!uiState.isSelectedToday) "Voltar a hoje" else null,
-                onLinkClick = { viewModel.selectDate(null) },
+                onLinkClick = { onSelectDate(null) },
             )
             Text(
                 "Toque no visto quando tomar. Fica guardado neste telemóvel, com quem registou.",
@@ -150,7 +178,7 @@ fun HistoryView(
                     uiState.selectedDoses.forEach { dose ->
                         HistoryDoseRow(
                             dose = dose,
-                            onSelect = { status -> viewModel.setDoseState(dose, status) }
+                            onSelect = { status -> onSetDoseState(dose, status) }
                         )
                     }
                 }
@@ -193,12 +221,12 @@ fun HistoryView(
             visible = monthOpen,
             monthOffset = monthOffset,
             onMonthOffsetChange = { monthOffset = it },
-            summariesProvider = { year, month -> viewModel.monthGrid(year, month) },
+            summariesProvider = monthGridProvider,
             onSelectDate = { key ->
-                viewModel.selectDate(key)
+                onSelectDate(key)
                 monthOpen = false
             },
-            onSelectToday = { viewModel.selectDate(null) },
+            onSelectToday = { onSelectDate(null) },
             onDismiss = { monthOpen = false }
         )
     }
@@ -494,5 +522,32 @@ private fun PrnMedRow(medication : Medication, onClick : () -> Unit) {
                 Icon(painterResource(R.drawable.ph_arrow_right_bold), contentDescription = "Abrir", tint = colors.ink, modifier = Modifier.size(16.dp))
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun HistoryViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        HistoryContent(
+            uiState = HistoryViewState(
+                monthLabel = "Novembro 2025",
+                selectedDateKey = PreviewFixtures.TODAY_KEY,
+                selectedDateTitle = "Tomas de hoje",
+                isSelectedToday = true,
+                weekDays = listOf(
+                    HistoryDayBadge("Seg", 17, "2025-11-17", 3, 3, isToday = false, isSelected = false, isFuture = false),
+                    HistoryDayBadge("Ter", 18, "2025-11-18", 2, 3, isToday = false, isSelected = false, isFuture = false),
+                    HistoryDayBadge("Qua", 19, "2025-11-19", 3, 3, isToday = false, isSelected = false, isFuture = false),
+                    HistoryDayBadge("Qui", 20, "2025-11-20", 2, 3, isToday = true, isSelected = true, isFuture = false),
+                    HistoryDayBadge("Sex", 21, "2025-11-21", 0, 3, isToday = false, isSelected = false, isFuture = true),
+                    HistoryDayBadge("Sáb", 22, "2025-11-22", 0, 3, isToday = false, isSelected = false, isFuture = true),
+                    HistoryDayBadge("Dom", 23, "2025-11-23", 0, 3, isToday = false, isSelected = false, isFuture = true),
+                ),
+                selectedDoses = PreviewFixtures.todayDoses,
+                prnMedications = listOf(PreviewFixtures.medications[2]),
+            ),
+            monthGridProvider = { _, _ -> PreviewFixtures.sampleMonthGrid() },
+        )
     }
 }

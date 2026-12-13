@@ -32,6 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.database.Seed
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.components.BadgePill
@@ -41,6 +42,9 @@ import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -51,8 +55,35 @@ fun SummaryView(
 ) {
     val viewModel : SummaryViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
     val context = LocalContext.current
+    val displayName = settings.name.ifBlank { "Utente" }
+
+    SummaryContent(
+        uiState = uiState,
+        settings = settings,
+        onBack = onBack,
+        onShare = {
+            val plainText = buildSummaryPlainText(displayName, uiState)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Resumo para a consulta · ULS-Care")
+                putExtra(Intent.EXTRA_TEXT, plainText)
+            }
+            context.startActivity(Intent.createChooser(sendIntent, "Partilhar / Guardar resumo"))
+        },
+        onSaveClinicalNotes = viewModel::saveClinicalNotes,
+    )
+}
+
+@Composable
+fun SummaryContent(
+    uiState : SummaryViewState,
+    settings : UserSettings,
+    onBack : () -> Unit = {},
+    onShare : () -> Unit = {},
+    onSaveClinicalNotes : (allergies : String, supplements : String) -> Unit = { _, _ -> },
+) {
+    val colors = Uls.colors
     val displayName = settings.name.ifBlank { "Utente" }
     var editingNotes by rememberSaveable { mutableStateOf(false) }
     var allergiesDraft by remember(uiState.allergiesInput) { mutableStateOf(uiState.allergiesInput) }
@@ -240,15 +271,7 @@ fun SummaryView(
         PrimaryButton(
             text = "Partilhar / Guardar resumo",
             icon = R.drawable.ph_download_simple_bold,
-            onClick = {
-                val plainText = buildSummaryPlainText(displayName, uiState)
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Resumo para a consulta · ULS-Care")
-                    putExtra(Intent.EXTRA_TEXT, plainText)
-                }
-                context.startActivity(Intent.createChooser(sendIntent, "Partilhar / Guardar resumo"))
-            }
+            onClick = onShare
         )
         Spacer(Modifier.height(10.dp))
         if (!editingNotes) {
@@ -273,7 +296,7 @@ fun SummaryView(
                     placeholder = "Separados por vírgula (ex.: Camomila)",
                     imeAction = ImeAction.Done,
                     onImeAction = {
-                        viewModel.saveClinicalNotes(allergiesDraft, supplementsDraft)
+                        onSaveClinicalNotes(allergiesDraft, supplementsDraft)
                         editingNotes = false
                     }
                 )
@@ -291,7 +314,7 @@ fun SummaryView(
                     PrimaryButton(
                         text = "Guardar",
                         onClick = {
-                            viewModel.saveClinicalNotes(allergiesDraft, supplementsDraft)
+                            onSaveClinicalNotes(allergiesDraft, supplementsDraft)
                             editingNotes = false
                         },
                         modifier = Modifier.weight(1f)
@@ -372,5 +395,22 @@ private fun buildSummarySpeech(displayName : String, state : SummaryViewState) :
     }
     if (state.pendingQuestions.isNotEmpty()) {
         append("Tem ${state.pendingQuestions.size} dúvidas pendentes para a consulta.")
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun SummaryViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        SummaryContent(
+            uiState = SummaryViewState(
+                activeMedications = PreviewFixtures.medications,
+                pendingQuestions = PreviewFixtures.questions,
+                nextAppointment = PreviewFixtures.appointments.first(),
+                allergiesInput = Seed.DEMO_ALLERGIES,
+                supplementsInput = Seed.demoSupplements.joinToString(", "),
+            ),
+            settings = PreviewFixtures.adultSettings,
+        )
     }
 }

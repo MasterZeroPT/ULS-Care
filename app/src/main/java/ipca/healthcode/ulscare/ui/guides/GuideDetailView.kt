@@ -44,7 +44,10 @@ import ipca.healthcode.ulscare.ui.components.TrafficLightCard
 import ipca.healthcode.ulscare.ui.components.TrafficLightItem
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -55,11 +58,31 @@ fun GuideDetailView(
 ) {
     val viewModel : GuideDetailViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
 
     LaunchedEffect(guideId) {
         viewModel.loadInitialGuide(guideId)
     }
+
+    GuideDetailContent(
+        uiState = uiState,
+        onBack = onBack,
+        onSelectGuide = viewModel::selectGuide,
+        onSelectSection = viewModel::selectSection,
+        onSaveCurrentQuestion = viewModel::saveCurrentQuestion,
+        onToggleOfficialText = viewModel::toggleOfficialText,
+    )
+}
+
+@Composable
+fun GuideDetailContent(
+    uiState : GuideDetailViewState,
+    onBack : () -> Unit = {},
+    onSelectGuide : (String) -> Unit = {},
+    onSelectSection : (Int) -> Unit = {},
+    onSaveCurrentQuestion : () -> Unit = {},
+    onToggleOfficialText : () -> Unit = {},
+) {
+    val colors = Uls.colors
 
     val guide = uiState.currentGuide
     val sections = guide?.sections.orEmpty()
@@ -86,7 +109,7 @@ fun GuideDetailView(
             options = tabs,
             selected = tabs.firstOrNull { it.first == uiState.selectedGuideId } ?: tabs.first(),
             label = { it.second },
-            onSelect = { viewModel.selectGuide(it.first) },
+            onSelect = { onSelectGuide(it.first) },
         )
 
         if (guide != null) {
@@ -131,7 +154,7 @@ fun GuideDetailView(
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 52.dp)
                                 .pressable(
-                                    onClick = { viewModel.selectSection(index) },
+                                    onClick = { onSelectSection(index) },
                                     haptic = if (isSelected) null else HapticFeedbackType.SegmentTick,
                                 )
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -209,7 +232,7 @@ fun GuideDetailView(
                             .then(
                                 if (!saved) {
                                     Modifier.pressable(
-                                        onClick = viewModel::saveCurrentQuestion,
+                                        onClick = onSaveCurrentQuestion,
                                         role = Role.Button,
                                         haptic = HapticFeedbackType.Confirm,
                                     )
@@ -247,7 +270,7 @@ fun GuideDetailView(
 
                 Spacer(Modifier.height(12.dp))
                 UlsCard(
-                    onClick = viewModel::toggleOfficialText,
+                    onClick = onToggleOfficialText,
                     contentPadding = 16.dp
                 ) {
                     Row(
@@ -288,5 +311,20 @@ fun GuideDetailView(
                 }
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun GuideDetailViewPreview() {
+    ULSCareTheme {
+        GuideDetailContent(
+            uiState = GuideDetailViewState(
+                guides = PreviewFixtures.guides,
+                selectedGuideId = "metformina",
+                selectedSectionIndex = 0,
+                showOfficialText = true,
+            )
+        )
     }
 }

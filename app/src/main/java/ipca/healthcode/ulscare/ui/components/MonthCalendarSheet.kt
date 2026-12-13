@@ -45,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.LOCALE_PT
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsPreview
 import ipca.healthcode.ulscare.ui.theme.TopSquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import java.text.SimpleDateFormat
@@ -273,6 +276,20 @@ private fun DayCell(
                 day.isFuture -> colors.ink3
                 else -> colors.ink
             }
+        )
+    }
+}
+
+@UlsPreview
+@Composable
+fun MonthCalendarSheetPreview() {
+    ULSCareTheme {
+        MonthCalendarSheet(
+            visible = true,
+            monthOffset = 0,
+            onMonthOffsetChange = {},
+            summariesProvider = { _, _ -> PreviewFixtures.sampleMonthGrid() },
+            onDismiss = {},
         )
     }
 }

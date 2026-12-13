@@ -104,6 +104,27 @@ object UlsCameraColors {
     val zoomSelectedInk = Color(0xFF1C1D22)
 }
 
+// Paleta do ecrã de lembrete estilo chamada do perfil Sénior (mockup claro-senior-call).
+object UlsCallColors {
+    val backdrop = Color(0xFF121A16)
+    val surface = Color(0xFF1E2622)
+    val ring = Color(0x24FFFFFF)
+    val ink = Color(0xFFFFFFFF)
+    val inkSub = Color(0xBAFFFFFF)
+    val snoozeBg = Color(0xFFF59E0B)
+    val answerBg = Color(0xFF22C55E)
+}
+
+// Nome simples da cor da embalagem em português de Portugal para o perfil Sénior («caixa verde»).
+fun boxColorLabelPt(colorHex : Long) : String = when (colorHex) {
+    0xFF1A5F54L, 0xFF0A7A64L, 0xFF1F9D55L -> "caixa verde"
+    0xFF9E6D38L -> "caixa castanha"
+    0xFF2B6699L, 0xFF2563D9L -> "caixa azul"
+    0xFFD97706L, 0xFFC25E00L -> "caixa laranja"
+    0xFFD23B2CL -> "caixa vermelha"
+    else -> "caixa de medicação"
+}
+
 val LightColors = UlsColors(
     bg = Color(0xFFF7F7FA),
     surface = Color(0xFFFFFFFF),

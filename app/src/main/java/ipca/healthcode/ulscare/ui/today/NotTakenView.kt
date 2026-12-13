@@ -39,7 +39,9 @@ import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -53,11 +55,29 @@ fun NotTakenView(
 ) {
     val viewModel : NotTakenViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
 
     LaunchedEffect(medicationId, time) {
         viewModel.load(medicationId, time)
     }
+
+    NotTakenContent(
+        uiState = uiState,
+        onBack = onBack,
+        onSelectReason = { reason -> viewModel.recordMissed(medicationId, date, time, reason, onBack) },
+        onQuestionChange = viewModel::updateQuestionText,
+        onSaveDoubt = { viewModel.saveDoubtAndOpenQuestions(medicationId, date, time, onQuestions) },
+    )
+}
+
+@Composable
+fun NotTakenContent(
+    uiState : NotTakenViewState,
+    onBack : () -> Unit = {},
+    onSelectReason : (String) -> Unit = {},
+    onQuestionChange : (String) -> Unit = {},
+    onSaveDoubt : () -> Unit = {},
+) {
+    val colors = Uls.colors
 
     FormScaffold(title = "Não tomei", onBack = onBack, isSheet = true) {
         Row(
@@ -139,7 +159,7 @@ fun NotTakenView(
                         icon = icon,
                         title = title,
                         description = desc,
-                        onClick = { viewModel.recordMissed(medicationId, date, time, title, onBack) }
+                        onClick = { onSelectReason(title) }
                     )
                 }
             }
@@ -150,18 +170,16 @@ fun NotTakenView(
             UlsTextField(
                 label = "Tenho uma dúvida sobre esta toma (opcional)",
                 value = uiState.questionText,
-                onValueChange = viewModel::updateQuestionText,
+                onValueChange = onQuestionChange,
                 placeholder = "Ex.: Posso tomar depois do jantar?",
                 imeAction = ImeAction.Done,
-                onImeAction = {
-                    viewModel.saveDoubtAndOpenQuestions(medicationId, date, time, onQuestions)
-                }
+                onImeAction = onSaveDoubt
             )
             Spacer(Modifier.height(12.dp))
             PrimaryButton(
                 text = "Guardar dúvida para a consulta",
                 icon = R.drawable.ph_question_fill,
-                onClick = { viewModel.saveDoubtAndOpenQuestions(medicationId, date, time, onQuestions) }
+                onClick = onSaveDoubt
             )
         }
 
@@ -202,5 +220,18 @@ private fun ReasonRow(
             Text(title, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
             Text(description, style = Uls.type.foot, color = colors.ink2)
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun NotTakenViewPreview() {
+    ULSCareTheme {
+        NotTakenContent(
+            uiState = NotTakenViewState(
+                medicationLabel = "Metformina 850 mg (20:00)",
+                questionText = "Posso tomar depois do jantar se me atrasar 1 hora?",
+            )
+        )
     }
 }

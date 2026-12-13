@@ -73,13 +73,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import kotlinx.coroutines.delay
@@ -583,5 +586,30 @@ fun PlusMenu(
                 SecondaryButton(text = "Fechar", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+@Preview(name = "Doca Adulto", showBackground = true, widthDp = 402)
+@Composable
+fun DockAdultPreview() {
+    ULSCareTheme {
+        Dock(
+            tabs = Profile.ADULTO.tabs,
+            current = Tab.TODAY,
+            onTab = {},
+            showQuestion = true,
+            questionHints = askHintsFor(AskContext.TODAY),
+            onQuestion = {},
+            showPlus = true,
+            onPlus = {},
+        )
+    }
+}
+
+@Preview(name = "Menu +", showBackground = true, widthDp = 402, heightDp = 640)
+@Composable
+fun PlusMenuPreview() {
+    ULSCareTheme {
+        PlusMenu(visible = true, onDismiss = {}, onAction = {})
     }
 }

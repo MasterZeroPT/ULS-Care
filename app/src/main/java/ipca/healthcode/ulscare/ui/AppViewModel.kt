@@ -4,11 +4,17 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import ipca.healthcode.ulscare.AppClock
+import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.reminders.ReminderSync
 import ipca.healthcode.ulscare.repositories.DemoDataRepository
+import ipca.healthcode.ulscare.repositories.IntakeRepository
 import ipca.healthcode.ulscare.repositories.MedicationRepository
+import ipca.healthcode.ulscare.repositories.QuestionRepository
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import ipca.healthcode.ulscare.ui.senior.SeniorHomeViewModel
+import ipca.healthcode.ulscare.ui.theme.boxColorLabelPt
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +32,9 @@ class AppViewModel @Inject constructor(
     private val settingsRepository : SettingsRepository,
     private val demoDataRepository : DemoDataRepository,
     private val medicationRepository : MedicationRepository,
+    private val intakeRepository : IntakeRepository,
+    private val questionRepository : QuestionRepository,
+    private val clock : AppClock,
     private val reminderSync : ReminderSync,
 ) : ViewModel() {
 
@@ -53,6 +62,40 @@ class AppViewModel @Inject constructor(
     // «A+ Letra maior» do início do Sénior
     fun setLargeText(value : Boolean) {
         viewModelScope.launch { settingsRepository.setLargeText(value) }
+    }
+
+    // Guarda uma dúvida gravada pela barra de voz do perfil Sénior («Fale comigo, eu ouço»).
+    fun saveSeniorVoiceQuestion(text : String, byVoice : Boolean) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            questionRepository.add(clean, byVoice = byVoice)
+        }
+    }
+
+    // Prepara a frase falada da próxima toma do dia para o atalho de voz do Sénior.
+    fun readNextDoseSummary(onReady : (String) -> Unit) {
+        viewModelScope.launch {
+            val today = clock.todayDate()
+            val doses = intakeRepository.observeDosesForDate(today).first()
+            val next = IntakeRepository.nextDose(doses, clock.minutesOfDay())
+            val speech = when {
+                doses.isEmpty() ->
+                    "Ainda não tem tomas agendadas para hoje."
+                next == null || doses.all { it.intake != null } ->
+                    "Já concluiu todas as tomas de hoje."
+                next.intake?.status == IntakeStatus.TOMADA ->
+                    "A toma das ${next.time} já foi registada como tomada."
+                else -> {
+                    val med = next.medication
+                    val name = med.activeIngredient.ifBlank { med.name }
+                    val boxColor = boxColorLabelPt(med.colorHex)
+                    val moment = SeniorHomeViewModel.momentHeadingForTime(next.time)
+                    "$moment, às ${next.time}. $name ${med.strength}, $boxColor. ${med.dose}."
+                }
+            }
+            onReady(speech)
+        }
     }
 
     fun unlock() {

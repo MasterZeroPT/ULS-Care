@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -80,7 +81,8 @@ fun Modifier.glass(
     val dark = colors.isDark
     val hazeState = LocalHazeState.current
     val glassEnabled = Uls.metrics.glassBlur
-    val liveBlur = glassEnabled && hazeState != null && LocalGlassLiveBlur.current
+    // No Preview do Android Studio evita o shader AGSL do Haze (Layoutlib), mantendo o aspeto de vidro.
+    val liveBlur = glassEnabled && hazeState != null && LocalGlassLiveBlur.current && !LocalInspectionMode.current
 
     // 1 única sombra projetada leve por peça (reduz passes GPU por frame)
     var m = this.dropShadow(
@@ -92,7 +94,7 @@ fun Modifier.glass(
         }
     )
 
-    if (glassEnabled && LocalGlassLiveBlur.current && hazeState != null) {
+    if (liveBlur) {
         // o Haze só desfoca e refrata: a cor e as arestas são desenhadas em cache a seguir
         val style = remember(corner, dark, strong) {
             GlassStyle {

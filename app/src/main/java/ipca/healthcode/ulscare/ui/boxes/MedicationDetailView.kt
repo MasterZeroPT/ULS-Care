@@ -36,6 +36,9 @@ import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
 import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -48,11 +51,37 @@ fun MedicationDetailView(
 ) {
     val viewModel : MedicationDetailViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
 
     LaunchedEffect(medicationId) {
         viewModel.load(medicationId)
     }
+
+    MedicationDetailContent(
+        uiState = uiState,
+        onBack = onBack,
+        onEdit = onEdit,
+        onGuide = onGuide,
+        onStock = onStock,
+        onSuspend = viewModel::suspend,
+        onResume = viewModel::resume,
+        onRequestFinishConfirmation = viewModel::requestFinishConfirmation,
+        onConfirmFinish = viewModel::finish,
+    )
+}
+
+@Composable
+fun MedicationDetailContent(
+    uiState : MedicationDetailViewState,
+    onBack : () -> Unit = {},
+    onEdit : (String) -> Unit = {},
+    onGuide : (String) -> Unit = {},
+    onStock : () -> Unit = {},
+    onSuspend : () -> Unit = {},
+    onResume : () -> Unit = {},
+    onRequestFinishConfirmation : (Boolean) -> Unit = {},
+    onConfirmFinish : () -> Unit = {},
+) {
+    val colors = Uls.colors
 
     val med = uiState.medication
     FormScaffold(
@@ -177,14 +206,14 @@ fun MedicationDetailView(
             MedicationStatus.ATIVO -> {
                 SecondaryButton(
                     text = "Suspender temporariamente",
-                    onClick = viewModel::suspend,
+                    onClick = onSuspend,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton(
                     text = "Deixei de tomar",
                     tint = colors.red,
-                    onClick = { viewModel.requestFinishConfirmation(true) },
+                    onClick = { onRequestFinishConfirmation(true) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -192,20 +221,20 @@ fun MedicationDetailView(
                 PrimaryButton(
                     text = "Retomar medicação",
                     icon = R.drawable.ph_check_bold,
-                    onClick = viewModel::resume
+                    onClick = onResume
                 )
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton(
                     text = "Deixei de tomar",
                     tint = colors.red,
-                    onClick = { viewModel.requestFinishConfirmation(true) },
+                    onClick = { onRequestFinishConfirmation(true) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             MedicationStatus.TERMINADO -> {
                 PrimaryButton(
                     text = "Reativar medicação",
-                    onClick = viewModel::resume
+                    onClick = onResume
                 )
             }
         }
@@ -220,13 +249,13 @@ fun MedicationDetailView(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton(
                     text = "Cancelar",
-                    onClick = { viewModel.requestFinishConfirmation(false) },
+                    onClick = { onRequestFinishConfirmation(false) },
                     modifier = Modifier.weight(1f)
                 )
                 SecondaryButton(
                     text = "Confirmar",
                     tint = colors.red,
-                    onClick = viewModel::finish,
+                    onClick = onConfirmFinish,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -255,5 +284,18 @@ fun MedicationDetailView(
                 }
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun MedicationDetailViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        MedicationDetailContent(
+            uiState = MedicationDetailViewState(
+                medication = PreviewFixtures.medications.first(),
+                intakes = listOf(PreviewFixtures.takenMorningIntake),
+            )
+        )
     }
 }

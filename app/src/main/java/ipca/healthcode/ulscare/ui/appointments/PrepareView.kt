@@ -21,6 +21,9 @@ import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -31,6 +34,24 @@ fun PrepareView(
 ) {
     val viewModel : PrepareViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    PrepareContent(
+        uiState = uiState,
+        onBack = onBack,
+        onToggle = viewModel::toggle,
+        onSummary = onSummary,
+        onQuestions = onQuestions,
+    )
+}
+
+@Composable
+fun PrepareContent(
+    uiState : PrepareViewState,
+    onBack : () -> Unit = {},
+    onToggle : (String, Boolean) -> Unit = { _, _ -> },
+    onSummary : () -> Unit = {},
+    onQuestions : () -> Unit = {},
+) {
     val colors = Uls.colors
     val allReady = uiState.doneCount == 4
 
@@ -97,7 +118,7 @@ fun PrepareView(
                     title = title,
                     subtitle = subtitle,
                     checked = uiState.checkedMap[id] == true,
-                    onCheckedChange = { viewModel.toggle(id, it) }
+                    onCheckedChange = { onToggle(id, it) }
                 )
             }
         }
@@ -114,6 +135,19 @@ fun PrepareView(
             icon = R.drawable.ph_chat_circle_text_fill,
             onClick = onQuestions,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun PrepareViewPreview() {
+    ULSCareTheme {
+        PrepareContent(
+            uiState = PrepareViewState(
+                checkedMap = PreviewFixtures.checklistMapConsult,
+                pendingQuestionsCount = PreviewFixtures.questions.size,
+            )
         )
     }
 }

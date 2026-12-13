@@ -37,6 +37,9 @@ import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -51,6 +54,32 @@ fun SearchView(
 ) {
     val viewModel : SearchViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    SearchContent(
+        uiState = uiState,
+        onBack = onBack,
+        onQueryChange = viewModel::onQueryChange,
+        onMedication = onMedication,
+        onGuide = onGuide,
+        onSurgery = onSurgery,
+        onFalls = onFalls,
+        onSummary = onSummary,
+        onQuestions = onQuestions,
+    )
+}
+
+@Composable
+fun SearchContent(
+    uiState : SearchViewState,
+    onBack : () -> Unit = {},
+    onQueryChange : (String) -> Unit = {},
+    onMedication : (String) -> Unit = {},
+    onGuide : (String) -> Unit = {},
+    onSurgery : () -> Unit = {},
+    onFalls : () -> Unit = {},
+    onSummary : () -> Unit = {},
+    onQuestions : () -> Unit = {},
+) {
     val colors = Uls.colors
 
     FormScaffold(title = "Pesquisar", onBack = onBack, isSheet = true) {
@@ -82,7 +111,7 @@ fun SearchView(
                 }
                 BasicTextField(
                     value = uiState.query,
-                    onValueChange = viewModel::onQueryChange,
+                    onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = Uls.type.body.copy(color = colors.ink),
                     cursorBrush = SolidColor(colors.accent),
@@ -185,4 +214,20 @@ private fun AccentIcon(@DrawableRes icon : Int) {
 private fun medSubtitle(med : Medication) : String {
     val schedule = if (med.asNeeded) "Se necessário" else "${med.times.size} toma(s)/dia (${med.times.joinToString(", ")})"
     return listOf(med.purpose, schedule).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+@UlsLightDarkPreview
+@Composable
+fun SearchViewPreview() {
+    ULSCareTheme {
+        SearchContent(
+            uiState = SearchViewState(
+                query = "Metformina",
+                medications = listOf(PreviewFixtures.medications.first()),
+                guides = PreviewFixtures.guides.take(2),
+                terms = PreviewFixtures.glossaryTerms.take(2),
+                questions = PreviewFixtures.questions.take(1),
+            )
+        )
+    }
 }

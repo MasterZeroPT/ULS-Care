@@ -63,10 +63,12 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
     implementation(libs.haze)
     implementation(libs.haze.glass)
     implementation(libs.androidx.compose.ui.graphics)
+    // Previews do Jetpack Compose no Android Studio
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -82,7 +84,10 @@ dependencies {
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestUtil("androidx.test:orchestrator:1.5.1")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // Ferramentas de renderização e inspeção de Previews no Android Studio (só em debug)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.data)
+    debugImplementation(libs.androidx.customview.poolingcontainer)
 
     // ViewModel para Compose
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")

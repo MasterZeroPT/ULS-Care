@@ -43,6 +43,9 @@ import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -59,6 +62,32 @@ fun GuidesView(
 ) {
     val viewModel : GuidesViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    GuidesContent(
+        uiState = uiState,
+        settings = settings,
+        bottomPadding = bottomPadding,
+        onSearch = onSearch,
+        onProfile = onProfile,
+        onGuideDetail = onGuideDetail,
+        onSurgery = onSurgery,
+        onFalls = onFalls,
+        onPrepare = onPrepare,
+    )
+}
+
+@Composable
+fun GuidesContent(
+    uiState : GuidesViewState,
+    settings : UserSettings,
+    bottomPadding : Dp,
+    onSearch : () -> Unit = {},
+    onProfile : () -> Unit = {},
+    onGuideDetail : (String) -> Unit = {},
+    onSurgery : () -> Unit = {},
+    onFalls : () -> Unit = {},
+    onPrepare : () -> Unit = {},
+) {
     val colors = Uls.colors
     val scrollState = rememberScrollState()
     TrackDockScroll(scrollState)
@@ -261,6 +290,21 @@ private fun GuideTileIcon(@DrawableRes icon : Int) {
             contentDescription = null,
             tint = Uls.colors.accent,
             modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun GuidesViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        GuidesContent(
+            uiState = GuidesViewState(
+                guides = PreviewFixtures.guides,
+                terms = PreviewFixtures.glossaryTerms,
+            ),
+            settings = PreviewFixtures.adultSettings,
+            bottomPadding = 120.dp,
         )
     }
 }

@@ -23,6 +23,9 @@ import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.TrafficLightCard
 import ipca.healthcode.ulscare.ui.components.TrafficLightItem
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -31,6 +34,20 @@ fun SurgeryView(
 ) {
     val viewModel : SurgeryViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    SurgeryContent(
+        uiState = uiState,
+        onBack = onBack,
+        onToggle = viewModel::toggle,
+    )
+}
+
+@Composable
+fun SurgeryContent(
+    uiState : SurgeryViewState,
+    onBack : () -> Unit = {},
+    onToggle : (String, Boolean) -> Unit = { _, _ -> },
+) {
     val colors = Uls.colors
 
     FormScaffold(title = "Cirurgia segura", onBack = onBack) {
@@ -68,7 +85,7 @@ fun SurgeryView(
                     title = title,
                     subtitle = subtitle,
                     checked = uiState.checkedMap[id] == true,
-                    onCheckedChange = { viewModel.toggle(id, it) }
+                    onCheckedChange = { onToggle(id, it) }
                 )
             }
         }
@@ -94,5 +111,17 @@ fun SurgeryView(
             )
         )
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun SurgeryViewPreview() {
+    ULSCareTheme {
+        SurgeryContent(
+            uiState = SurgeryViewState(
+                checkedMap = PreviewFixtures.checklistMapPreOp,
+            )
+        )
     }
 }

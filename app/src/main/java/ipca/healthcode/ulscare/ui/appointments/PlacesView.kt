@@ -52,6 +52,9 @@ import ipca.healthcode.ulscare.ui.components.SegmentedPicker
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -61,6 +64,34 @@ fun PlacesView(
 ) {
     val viewModel : PlacesViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    PlacesContent(
+        uiState = uiState,
+        onBack = onBack,
+        onTogglePlace = viewModel::togglePlace,
+        onOpenAdd = viewModel::openAdd,
+        onCancelAdd = viewModel::cancelAdd,
+        onNewNameChange = viewModel::updateNewName,
+        onNewTriggerChange = viewModel::updateNewTrigger,
+        onNewRadiusChange = viewModel::updateNewRadius,
+        onNewRuleChange = viewModel::updateNewRule,
+        onSaveNewPlace = viewModel::saveNewPlace,
+    )
+}
+
+@Composable
+fun PlacesContent(
+    uiState : PlacesViewState,
+    onBack : () -> Unit = {},
+    onTogglePlace : (String) -> Unit = {},
+    onOpenAdd : () -> Unit = {},
+    onCancelAdd : () -> Unit = {},
+    onNewNameChange : (String) -> Unit = {},
+    onNewTriggerChange : (String) -> Unit = {},
+    onNewRadiusChange : (String) -> Unit = {},
+    onNewRuleChange : (String) -> Unit = {},
+    onSaveNewPlace : () -> Unit = {},
+) {
     val colors = Uls.colors
 
     FormScaffold(title = "Lugares", onBack = onBack) {
@@ -138,7 +169,7 @@ fun PlacesView(
                             .clip(Capsule)
                             .background(if (item.active) colors.green else colors.fill)
                             .pressable(
-                                onClick = { viewModel.togglePlace(place.id) },
+                                onClick = { onTogglePlace(place.id) },
                                 role = Role.Switch
                             )
                             .semantics {
@@ -173,7 +204,7 @@ fun PlacesView(
             SecondaryButton(
                 text = "Adicionar lugar",
                 icon = R.drawable.ph_plus_bold,
-                onClick = viewModel::openAdd,
+                onClick = onOpenAdd,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
@@ -183,7 +214,7 @@ fun PlacesView(
                 UlsTextField(
                     label = "Nome do lugar",
                     value = uiState.newName,
-                    onValueChange = viewModel::updateNewName,
+                    onValueChange = onNewNameChange,
                     placeholder = "Ex.: Hospital Santa Maria Maior"
                 )
                 Spacer(Modifier.height(12.dp))
@@ -193,20 +224,20 @@ fun PlacesView(
                     options = listOf("Ao chegar", "Ao sair"),
                     selected = uiState.newTrigger,
                     label = { it },
-                    onSelect = viewModel::updateNewTrigger
+                    onSelect = onNewTriggerChange
                 )
                 Spacer(Modifier.height(12.dp))
                 UlsTextField(
                     label = "Raio",
                     value = uiState.newRadius,
-                    onValueChange = viewModel::updateNewRadius,
+                    onValueChange = onNewRadiusChange,
                     placeholder = "150 m"
                 )
                 Spacer(Modifier.height(12.dp))
                 UlsTextField(
                     label = "Aviso a mostrar",
                     value = uiState.newRule,
-                    onValueChange = viewModel::updateNewRule,
+                    onValueChange = onNewRuleChange,
                     placeholder = "Ex.: Mostrar resumo da consulta"
                 )
                 uiState.error?.let { err ->
@@ -217,12 +248,12 @@ fun PlacesView(
                 PrimaryButton(
                     text = "Guardar lugar",
                     icon = R.drawable.ph_check_bold,
-                    onClick = viewModel::saveNewPlace
+                    onClick = onSaveNewPlace
                 )
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton(
                     text = "Cancelar",
-                    onClick = viewModel::cancelAdd,
+                    onClick = onCancelAdd,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -334,5 +365,19 @@ private fun PlacesMapCard() {
                 }
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun PlacesViewPreview() {
+    ULSCareTheme {
+        PlacesContent(
+            uiState = PlacesViewState(
+                places = PreviewFixtures.carePlaces.mapIndexed { idx, place ->
+                    PlaceItemState(place = place, active = idx != 2)
+                }
+            )
+        )
     }
 }

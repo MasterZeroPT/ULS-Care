@@ -30,6 +30,9 @@ import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -39,6 +42,20 @@ fun FallsView(
 ) {
     val viewModel : FallsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    FallsContent(
+        uiState = uiState,
+        onBack = onBack,
+        onToggle = viewModel::toggle,
+    )
+}
+
+@Composable
+fun FallsContent(
+    uiState : FallsViewState,
+    onBack : () -> Unit = {},
+    onToggle : (String, Boolean) -> Unit = { _, _ -> },
+) {
     val colors = Uls.colors
 
     FormScaffold(title = "Depois da cirurgia", onBack = onBack) {
@@ -180,9 +197,21 @@ fun FallsView(
                     title = title,
                     subtitle = subtitle,
                     checked = uiState.checkedMap[id] == true,
-                    onCheckedChange = { viewModel.toggle(id, it) }
+                    onCheckedChange = { onToggle(id, it) }
                 )
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun FallsViewPreview() {
+    ULSCareTheme {
+        FallsContent(
+            uiState = FallsViewState(
+                checkedMap = PreviewFixtures.checklistMapFalls,
+            )
+        )
     }
 }

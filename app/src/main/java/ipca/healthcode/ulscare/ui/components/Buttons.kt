@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -56,10 +57,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 // Cápsula (botões com texto): «botões e etiquetas com texto são cápsulas perfeitas».
@@ -492,6 +495,33 @@ fun SpeakIconButton(
                 contentDescription = if (speaking) "Parar leitura" else contentDescription,
                 tint = if (speaking) colors.accent else colors.ink2,
                 modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
+@Preview(name = "Botões ULS", showBackground = true, widthDp = 402)
+@Composable
+fun ButtonsPreview() {
+    ULSCareTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Uls.colors.bg)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PrimaryButton(text = "Já tomei", icon = R.drawable.ph_check_bold, onClick = {})
+            SecondaryButton(text = "Adiar 20 min", onClick = {}, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassPill(text = "Ouvir", icon = R.drawable.ph_speaker_high_fill, onClick = {})
+                GlassPill(text = "Letra maior", prefix = "A+", selected = true, onClick = {})
+            }
+            SegmentedPicker(
+                options = listOf("Automático", "Claro", "Escuro"),
+                selected = "Claro",
+                label = { it },
+                onSelect = {},
             )
         }
     }

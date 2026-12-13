@@ -26,9 +26,9 @@ class DemoDataRepository @Inject constructor(
 ) {
     private val seedMutex = Mutex()
 
-    // Semeia apenas no 1.º acesso ao perfil Adulto para não afetar Sénior nem testes de arranque.
+    // Semeia no 1.º acesso aos perfis Adulto e Sénior (os perfis mudam a forma, não o conteúdo).
     suspend fun ensureAdultSeedIfNeeded(profile : Profile) : Boolean = seedMutex.withLock {
-        if (profile != Profile.ADULTO) return@withLock false
+        if (profile != Profile.ADULTO && profile != Profile.SENIOR) return@withLock false
         if (settingsRepository.isDemoSeeded()) return@withLock false
         if (db.medicationDao().getAllOnce().isNotEmpty()) {
             settingsRepository.setDemoSeeded(true)

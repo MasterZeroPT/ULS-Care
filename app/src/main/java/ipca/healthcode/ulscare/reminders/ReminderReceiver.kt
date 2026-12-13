@@ -153,7 +153,10 @@ class ReminderReceiver : BroadcastReceiver() {
             context,
             ReminderScheduler.requestCode("open|$medId|$time"),
             Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_MEDICATION_ID, medId)
+                putExtra(EXTRA_DATE, doseDate)
+                putExtra(EXTRA_TIME, time)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

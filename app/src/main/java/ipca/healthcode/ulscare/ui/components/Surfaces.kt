@@ -43,11 +43,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -339,6 +341,35 @@ fun EmptyState(
         if (ctaLabel != null && onCta != null) {
             Spacer(Modifier.height(16.dp))
             PrimaryButton(text = ctaLabel, icon = R.drawable.ph_plus_bold, onClick = onCta)
+        }
+    }
+}
+
+@Preview(name = "Superfícies ULS", showBackground = true, widthDp = 402)
+@Composable
+fun SurfacesPreview() {
+    ULSCareTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Uls.colors.bg)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            NoticeBox(text = "Os seus dados ficam guardados apenas neste telemóvel.", isError = false)
+            GroupedList {
+                ListRow(title = "Consultas", subtitle = "28 nov · 10:30", onClick = {})
+                RowDivider()
+                ToggleRow(title = "Letra maior", subtitle = "Aumenta o texto", checked = true, onCheckedChange = {})
+            }
+            EmptyState(
+                icon = R.drawable.ph_pill_fill,
+                title = "Ainda não tem caixas",
+                text = "Toque em + para adicionar a sua primeira caixa.",
+                showGhostBox = true,
+                ctaLabel = "Adicionar caixa",
+                onCta = {},
+            )
         }
     }
 }

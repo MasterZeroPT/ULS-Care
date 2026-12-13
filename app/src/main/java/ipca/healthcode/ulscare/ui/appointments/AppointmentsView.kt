@@ -49,6 +49,9 @@ import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.components.staggerItem
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -67,6 +70,36 @@ fun AppointmentsView(
 ) {
     val viewModel : AppointmentsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    AppointmentsContent(
+        uiState = uiState,
+        settings = settings,
+        bottomPadding = bottomPadding,
+        onSearch = onSearch,
+        onProfile = onProfile,
+        onAddEditAppointment = onAddEditAppointment,
+        onPrepare = onPrepare,
+        onSummary = onSummary,
+        onQuestions = onQuestions,
+        onSurgery = onSurgery,
+        onFalls = onFalls,
+    )
+}
+
+@Composable
+fun AppointmentsContent(
+    uiState : AppointmentsViewState,
+    settings : UserSettings,
+    bottomPadding : Dp,
+    onSearch : () -> Unit = {},
+    onProfile : () -> Unit = {},
+    onAddEditAppointment : (String?) -> Unit = {},
+    onPrepare : () -> Unit = {},
+    onSummary : () -> Unit = {},
+    onQuestions : () -> Unit = {},
+    onSurgery : () -> Unit = {},
+    onFalls : () -> Unit = {},
+) {
     val colors = Uls.colors
     val nextAppointment = uiState.appointments.firstOrNull()
     val otherAppointments = uiState.appointments.drop(1)
@@ -276,6 +309,24 @@ private fun AppointmentTileIcon(icon : Int) {
             contentDescription = null,
             tint = Uls.colors.accent,
             modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun AppointmentsViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        AppointmentsContent(
+            uiState = AppointmentsViewState(
+                appointments = PreviewFixtures.appointments,
+                pendingQuestionsCount = PreviewFixtures.questions.size,
+                consultReadyCount = 2,
+                preOpReadyCount = 3,
+                isLoading = false,
+            ),
+            settings = PreviewFixtures.adultSettings,
+            bottomPadding = 120.dp,
         )
     }
 }
