@@ -17,6 +17,7 @@ data class BoxesViewState(
     val suspended : List<Medication> = emptyList(),
     val finished : List<Medication> = emptyList(),
     val totalCount : Int = 0,
+    val isLoading : Boolean = true,
 )
 
 @HiltViewModel
@@ -34,6 +35,7 @@ class BoxesViewModel @Inject constructor(
                 suspended = meds.filter { it.status == MedicationStatus.SUSPENSO },
                 finished = meds.filter { it.status == MedicationStatus.TERMINADO },
                 totalCount = meds.size,
+                isLoading = false,
             )
         }.launchIn(viewModelScope)
     }

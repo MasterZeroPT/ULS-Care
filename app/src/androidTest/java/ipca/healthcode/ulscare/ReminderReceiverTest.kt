@@ -32,13 +32,12 @@ class ReminderReceiverTest {
     @Test
     fun broadcastJaTomeiRegistaTomaNaBdEAtualizaHoje() {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Adulto").performScrollTo().performClick()
+        compose.onNodeWithText("Adulto").performClick()
         compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)")
-            .performScrollTo()
             .performTextInput("Ricardo")
         Espresso.closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
         waitForText("Ricardo!")
         waitForText("1/3")
 

@@ -19,6 +19,7 @@ data class AppointmentsViewState(
     val pendingQuestionsCount : Int = 0,
     val consultReadyCount : Int = 0,
     val preOpReadyCount : Int = 0,
+    val isLoading : Boolean = true,
 )
 
 @HiltViewModel
@@ -43,6 +44,7 @@ class AppointmentsViewModel @Inject constructor(
                 pendingQuestionsCount = questions.count { !it.done },
                 consultReadyCount = consultMap.values.count { it },
                 preOpReadyCount = preOpMap.values.count { it },
+                isLoading = false,
             )
         }.launchIn(viewModelScope)
     }

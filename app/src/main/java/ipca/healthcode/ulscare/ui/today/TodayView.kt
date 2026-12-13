@@ -1,6 +1,8 @@
 package ipca.healthcode.ulscare.ui.today
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,15 +40,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,17 +68,18 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.LOCALE_PT
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.DoseOccurrence
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.repositories.LessonsRepository
 import ipca.healthcode.ulscare.toHeaderDate
 import ipca.healthcode.ulscare.toMinutesOfDay
+import ipca.healthcode.ulscare.toTimeHHmm
 import ipca.healthcode.ulscare.ui.components.AdherenceRing
 import ipca.healthcode.ulscare.ui.components.EmptyState
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.GroupedList
+import ipca.healthcode.ulscare.ui.components.LargeTitle
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
 import ipca.healthcode.ulscare.ui.components.MonthCalendarSheet
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
@@ -79,15 +88,17 @@ import ipca.healthcode.ulscare.ui.components.ScreenHeader
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SectionHeaderWithLink
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
+import ipca.healthcode.ulscare.ui.components.SpeakIconButton
 import ipca.healthcode.ulscare.ui.components.TextButtonLink
 import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.components.cardElevation
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
+import ipca.healthcode.ulscare.ui.components.staggerItem
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
-import java.text.SimpleDateFormat
+import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import java.util.Date
 import kotlin.math.absoluteValue
 
@@ -103,6 +114,7 @@ fun TodayView(
     onAppointment : () -> Unit,
     onPlaces : () -> Unit,
     onGuide : (String) -> Unit,
+    onAddMedication : () -> Unit = {},
 ) {
     val viewModel : TodayViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -138,35 +150,24 @@ fun TodayView(
                 onDateClick = { monthOpen = true }
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Uls.metrics.screenPadding)
-                    .padding(top = 28.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = uiState.greetingTitle,
-                    style = Uls.type.largeTitle,
-                    color = colors.ink,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                Spacer(Modifier.width(8.dp))
-                FixedTextSize {
-                    GlassPill(
-                        text = "Ouvir",
-                        icon = R.drawable.ph_speaker_high_fill,
-                        onClick = { Speaker.speak(buildTodaySpeech(uiState)) }
-                    )
-                }
-            }
+            LargeTitle(uiState.greetingTitle)
 
-            if (!uiState.hasAnyMedication) {
+            if (uiState.isLoading) {
+                Column(
+                    modifier = Modifier.padding(horizontal = Uls.metrics.screenPadding),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(Modifier.fillMaxWidth().height(110.dp).clip(UlsShapes.card).background(colors.fill))
+                    Box(Modifier.fillMaxWidth().height(210.dp).clip(UlsShapes.card).background(colors.fill))
+                }
+            } else if (!uiState.hasAnyMedication) {
                 EmptyState(
                     icon = R.drawable.ph_pill_fill,
                     title = "Ainda não tem caixas",
                     text = "Toque em + para adicionar a sua primeira caixa. As tomas do dia aparecem aqui.",
+                    showGhostBox = true,
+                    ctaLabel = "Adicionar caixa",
+                    onCta = onAddMedication,
                     modifier = Modifier.padding(horizontal = Uls.metrics.screenPadding)
                 )
             } else {
@@ -183,8 +184,8 @@ fun TodayView(
                             valueText = uiState.todayDone.toString(),
                             unitText = "/${uiState.todayTotal}",
                             caption = "Tomas hoje",
-                            startColor = colors.green,
-                            endColor = colors.accent,
+                            startColor = colors.ringGreenStart,
+                            endColor = colors.ringGreenEnd,
                             onClick = onHistory,
                             modifier = Modifier.weight(1f)
                         )
@@ -193,8 +194,8 @@ fun TodayView(
                             valueText = uiState.weekPct.toString(),
                             unitText = "%",
                             caption = "Esta semana",
-                            startColor = colors.accent,
-                            endColor = colors.blue,
+                            startColor = colors.ringTealStart,
+                            endColor = colors.ringTealEnd,
                             onClick = onHistory,
                             modifier = Modifier.weight(1f)
                         )
@@ -203,8 +204,8 @@ fun TodayView(
                             valueText = uiState.daysInHome.toString(),
                             unitText = "d",
                             caption = "Em casa",
-                            startColor = colors.orange,
-                            endColor = colors.sun,
+                            startColor = if (uiState.daysInHome <= 7) colors.ringAmberStart else colors.ringGreenStart,
+                            endColor = if (uiState.daysInHome <= 7) colors.ringAmberEnd else colors.ringGreenEnd,
                             onClick = onStock,
                             modifier = Modifier.weight(1f)
                         )
@@ -213,10 +214,12 @@ fun TodayView(
                     uiState.nextDose?.let { dose ->
                         DoseHeroCard(
                             dose = dose,
+                            speechText = buildTodaySpeech(uiState),
                             onTake = { viewModel.markTaken(dose) },
                             onUndo = { viewModel.undoDose(dose) },
                             onSnooze = { viewModel.snooze20Min(dose) },
                             onNotTaken = { onNotTaken(dose.medication.id, dose.date, dose.time) },
+                            modifier = Modifier.staggerItem(0)
                         )
                     }
 
@@ -250,11 +253,11 @@ fun TodayView(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            uiState.stockTiles.forEach { med ->
+                            uiState.stockTiles.forEachIndexed { index, med ->
                                 StockMetricTile(
                                     medication = med,
                                     onClick = onStock,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).staggerItem(index + 1)
                                 )
                             }
                             if (uiState.stockTiles.size == 1) {
@@ -313,16 +316,30 @@ fun TodayView(
 @Composable
 private fun DoseHeroCard(
     dose : DoseOccurrence,
+    speechText : String,
     onTake : () -> Unit,
     onUndo : () -> Unit,
     onSnooze : () -> Unit,
     onNotTaken : () -> Unit,
+    modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
+    val haptics = LocalHapticFeedback.current
+    val reduceMotion = Uls.metrics.reduceMotion
     val intake = dose.intake
     val isTaken = intake?.status == IntakeStatus.TOMADA
     val isNotTaken = intake?.status == IntakeStatus.NAO_TOMADA || intake?.status == IntakeStatus.DUVIDA
     val isSnoozed = !isTaken && !isNotTaken && dose.snoozedUntilMillis != null
+
+    val cardScale = remember { Animatable(1f) }
+    var prevTaken by remember(dose.medication.id, dose.date, dose.time) { mutableStateOf(isTaken) }
+    LaunchedEffect(isTaken, reduceMotion) {
+        if (!prevTaken && isTaken && !reduceMotion) {
+            cardScale.animateTo(0.98f, tween(90))
+            cardScale.animateTo(1f, spring(dampingRatio = 0.56f, stiffness = 380f))
+        }
+        prevTaken = isTaken
+    }
 
     val stateLabel = when {
         isTaken -> "TOMADA"
@@ -342,16 +359,19 @@ private fun DoseHeroCard(
         isSnoozed -> colors.fill
         else -> colors.orangeTint
     }
-    val snoozedUntil = dose.snoozedUntilMillis
-    val displayTime = if (isSnoozed && snoozedUntil != null) {
-        SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(snoozedUntil))
-    } else {
-        dose.time
-    }
+    val displayTime = dose.snoozedUntilMillis?.takeIf { isSnoozed }?.toTimeHHmm() ?: dose.time
     val momentLabel = dose.medication.moments.lastOrNull()?.withMomentLabel
         ?: "toma habitual"
 
-    UlsCard(shape = SquircleShape(26.dp), contentPadding = 20.dp) {
+    UlsCard(
+        hi = true,
+        shape = SquircleShape(26.dp),
+        contentPadding = 20.dp,
+        modifier = modifier.graphicsLayer {
+            scaleX = cardScale.value
+            scaleY = cardScale.value
+        }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -378,7 +398,13 @@ private fun DoseHeroCard(
                     color = stateColor
                 )
             }
-            Text(momentLabel, style = Uls.type.foot, color = colors.ink3)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(momentLabel, style = Uls.type.foot, color = colors.ink3)
+                SpeakIconButton(speechText = speechText)
+            }
         }
 
         Spacer(Modifier.height(14.dp))
@@ -405,7 +431,9 @@ private fun DoseHeroCard(
                         }
                     },
                     style = Uls.type.title,
-                    color = colors.ink
+                    color = colors.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(dose.medication.dose, style = Uls.type.sub, color = colors.ink2)
@@ -429,6 +457,7 @@ private fun DoseHeroCard(
             MedBoxArt(
                 bandColor = Color(dose.medication.colorHex),
                 strength = dose.medication.strength,
+                modifier = Modifier.rotate(-8f),
             )
         }
 
@@ -445,7 +474,10 @@ private fun DoseHeroCard(
                     PrimaryButton(
                         text = "Já tomei",
                         icon = R.drawable.ph_check_bold,
-                        onClick = onTake
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onTake()
+                        }
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -453,18 +485,26 @@ private fun DoseHeroCard(
                     ) {
                         SecondaryButton(
                             text = "Adiar 20 min",
-                            onClick = onSnooze,
+                            inHero = true,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSnooze()
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         SecondaryButton(
                             text = "Não tomei",
-                            onClick = onNotTaken,
+                            inHero = true,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                onNotTaken()
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             } else {
-                val timeStr = SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(currentIntake.registeredAt))
+                val timeStr = currentIntake.registeredAt.toTimeHHmm()
                 Column {
                     Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.sep))
                     Spacer(Modifier.height(12.dp))
@@ -493,7 +533,13 @@ private fun DoseHeroCard(
                                 color = if (currentIntake.status == IntakeStatus.TOMADA) colors.green else colors.orange
                             )
                         }
-                        TextButtonLink(text = "Desfazer", onClick = onUndo)
+                        TextButtonLink(
+                            text = "Desfazer",
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                onUndo()
+                            }
+                        )
                     }
                 }
             }
@@ -514,45 +560,39 @@ private fun LeafletCarouselDeck(
     onOpenGuide : (String) -> Unit,
 ) {
     val colors = Uls.colors
-    val tips = remember(nextDoseMedication?.id, nextDoseMedication?.instructions) {
-        val isLosartan = nextDoseMedication?.activeIngredient?.contains("losartan", ignoreCase = true) == true
-        val firstTip = if (isLosartan) {
-            LeafletTip(
-                guideId = "losartan",
-                title = "Levantar-se sem tonturas",
-                body = nextDoseMedication.instructions.ifBlank {
-                    "Tome o Losartan de manhã à mesma hora e levante-se devagar da cama."
-                },
-                source = "Folheto oficial · revisto pela ULS-BE",
+    val tips = remember(nextDoseMedication?.id, nextDoseMedication?.instructions, nextDoseMedication?.activeIngredient) {
+        val nextGuideId = nextDoseMedication?.let { LessonsRepository.guideIdFor(it) }
+        val customNote = nextDoseMedication?.instructions?.takeIf { it.isNotBlank() }
+        val metforminaTip = LeafletTip(
+            guideId = "metformina",
+            title = "Para o estômago não se queixar",
+            body = if (nextGuideId == "metformina" && customNote != null) customNote else
+                "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
+            source = "Folheto oficial · revisto pela ULS-BE",
+        )
+        val losartanTip = LeafletTip(
+            guideId = "losartan",
+            title = "Levantar-se sem tonturas",
+            body = if (nextGuideId == "losartan" && customNote != null) customNote else
+                "Ao tomar Losartan, sente-se na borda da cama alguns segundos antes de ficar de pé.",
+            source = if (nextGuideId == "losartan") "Folheto oficial · revisto pela ULS-BE" else "Guia ULS-BE · Tensão arterial",
+        )
+        val extraFirst = if (nextGuideId == "paracetamol") {
+            listOf(
+                LeafletTip(
+                    guideId = "paracetamol",
+                    title = "Intervalo seguro entre tomas",
+                    body = customNote ?: "Respeite pelo menos 6 a 8 horas entre tomas e evite somar com antigripais.",
+                    source = "Folheto oficial · revisto pela ULS-BE",
+                )
             )
-        } else {
-            LeafletTip(
-                guideId = "metformina",
-                title = "Para o estômago não se queixar",
-                body = nextDoseMedication?.instructions?.ifBlank {
-                    "Tome a Metformina a meio ou no fim do jantar, nunca em jejum."
-                } ?: "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
-                source = "Folheto oficial · revisto pela ULS-BE",
-            )
+        } else emptyList()
+        val ordered = when (nextGuideId) {
+            "losartan" -> listOf(losartanTip, metforminaTip)
+            "paracetamol" -> extraFirst + listOf(metforminaTip, losartanTip)
+            else -> listOf(metforminaTip, losartanTip)
         }
-        val secondTip = if (isLosartan) {
-            LeafletTip(
-                guideId = "metformina",
-                title = "Para o estômago não se queixar",
-                body = "Tome a Metformina a meio ou no fim do jantar, nunca em jejum.",
-                source = "Folheto ULS-BE · Metformina",
-            )
-        } else {
-            LeafletTip(
-                guideId = "losartan",
-                title = "Levantar-se sem tonturas",
-                body = "Ao tomar Losartan, sente-se na borda da cama alguns segundos antes de ficar de pé.",
-                source = "Guia ULS-BE · Tensão arterial",
-            )
-        }
-        listOf(
-            firstTip,
-            secondTip,
+        ordered + listOf(
             LeafletTip(
                 guideId = "teas",
                 title = "Chás seguros e o que evitar",
@@ -568,18 +608,35 @@ private fun LeafletCarouselDeck(
         )
     }
     val pagerState = rememberPagerState(pageCount = { tips.size })
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+    }
 
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            // Cartões de fundo que simulam a pilha física atrás do cartão ativo.
+            // Cartões de fundo animados em baralho reativo ao deslize horizontal (lido em graphicsLayer).
             Box(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .height(22.dp)
-                    .clip(SquircleShape(20.dp))
-                    .background(colors.surface.copy(alpha = 0.48f))
+                    .padding(horizontal = 12.dp)
+                    .height(26.dp)
+                    .graphicsLayer {
+                        val remaining = (tips.size - 1) - pagerState.currentPage
+                        val offset = pagerState.currentPageOffsetFraction
+                        val progress = offset.absoluteValue.coerceIn(0f, 1f)
+                        val showLayer2 = remaining >= 2 || (remaining == 1 && offset < 0f)
+                        alpha = if (showLayer2) 0.55f + 0.27f * progress else 0f
+                        scaleX = 0.88f + 0.06f * progress
+                        translationY = (-6.dp).toPx() * progress
+                    }
+                    .cardElevation(SquircleShape(20.dp), elevated = true, containerColor = colors.surface.copy(alpha = 0.68f))
             )
             Box(
                 Modifier
@@ -587,8 +644,16 @@ private fun LeafletCarouselDeck(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .height(26.dp)
-                    .clip(SquircleShape(22.dp))
-                    .background(colors.surface.copy(alpha = 0.80f))
+                    .graphicsLayer {
+                        val remaining = (tips.size - 1) - pagerState.currentPage
+                        val offset = pagerState.currentPageOffsetFraction
+                        val progress = offset.absoluteValue.coerceIn(0f, 1f)
+                        val showLayer1 = remaining >= 1 || offset < 0f
+                        alpha = if (showLayer1) 0.82f + 0.18f * progress else 0f
+                        scaleX = 0.94f + 0.06f * progress
+                        translationY = (-6.dp).toPx() * progress
+                    }
+                    .cardElevation(SquircleShape(22.dp), elevated = true, containerColor = colors.surface.copy(alpha = 0.88f))
             )
             HorizontalPager(
                 state = pagerState,
@@ -676,20 +741,28 @@ private fun LeafletCarouselDeck(
     }
 }
 
+private data class DoseStatusUi(
+    val label : String,
+    val color : Color,
+    val iconRes : Int? = null,
+    val showDot : Boolean = false,
+)
+
 @Composable
 private fun TodayDoseRow(dose : DoseOccurrence, nowMinutes : Int, onClick : () -> Unit) {
     val colors = Uls.colors
     val status = dose.intake?.status
     val doseMins = dose.time.toMinutesOfDay() ?: 0
-    val (statusText, statusColor, iconRes) = when {
-        status == IntakeStatus.TOMADA -> {
-            val t = SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(dose.intake.registeredAt))
-            Triple(t, colors.green, R.drawable.ph_check_bold)
-        }
-        status == IntakeStatus.NAO_TOMADA -> Triple("Não tomou", colors.red, null)
-        status == IntakeStatus.DUVIDA -> Triple("Com dúvida", colors.orange, null)
-        doseMins >= nowMinutes -> Triple("A seguir", colors.ink3, null)
-        else -> Triple("Sem registo", colors.orange, null)
+    val statusUi = when {
+        status == IntakeStatus.TOMADA -> DoseStatusUi(
+            label = dose.intake.registeredAt.toTimeHHmm(),
+            color = colors.green,
+            iconRes = R.drawable.ph_check_bold,
+        )
+        status == IntakeStatus.NAO_TOMADA -> DoseStatusUi("Não tomou", colors.red)
+        status == IntakeStatus.DUVIDA -> DoseStatusUi("Com dúvida", colors.orange)
+        doseMins >= nowMinutes -> DoseStatusUi("A seguir", colors.ink3)
+        else -> DoseStatusUi("Sem registo", colors.ink2, showDot = true)
     }
 
     Row(
@@ -713,7 +786,7 @@ private fun TodayDoseRow(dose : DoseOccurrence, nowMinutes : Int, onClick : () -
                 text = "${dose.medication.activeIngredient} ${dose.medication.strength}".trim(),
                 style = Uls.type.bodyStrong,
                 color = colors.ink,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
@@ -724,11 +797,13 @@ private fun TodayDoseRow(dose : DoseOccurrence, nowMinutes : Int, onClick : () -
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (iconRes != null) {
-                Icon(painterResource(iconRes), contentDescription = null, tint = statusColor, modifier = Modifier.size(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (statusUi.iconRes != null) {
+                Icon(painterResource(statusUi.iconRes), contentDescription = null, tint = statusUi.color, modifier = Modifier.size(14.dp))
+            } else if (statusUi.showDot) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(colors.orange))
             }
-            Text(statusText, style = Uls.type.foot.copy(fontWeight = FontWeight.SemiBold), color = statusColor)
+            Text(statusUi.label, style = Uls.type.foot.copy(fontWeight = FontWeight.SemiBold), color = statusUi.color)
         }
     }
 }

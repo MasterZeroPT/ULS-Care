@@ -2,6 +2,7 @@ package ipca.healthcode.ulscare.repositories
 
 import ipca.healthcode.ulscare.models.GuideSection
 import ipca.healthcode.ulscare.models.HealthGuide
+import ipca.healthcode.ulscare.models.Medication
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -57,6 +58,31 @@ class LessonsRepository @Inject constructor() {
                     excerpt = "Hipotensão sintomática pode manifestar-se por tonturas, desmaios ou sensação de cabeça leve, especialmente ao levantar.",
                     plain = "Pode sentir tonturas ou sensação de cabeça oca ao levantar-se depressa da cama ou de uma cadeira.",
                     tip = "Levante-se devagar: primeiro sente-se na borda da cama alguns segundos antes de ficar de pé.",
+                ),
+            ),
+        ),
+        HealthGuide(
+            id = "paracetamol",
+            title = "Paracetamol 500 mg · Comprimidos",
+            subtitle = "Folheto Informativo Oficial (INFARMED)",
+            sections = listOf(
+                GuideSection(
+                    question = "Para que serve este medicamento?",
+                    excerpt = "Analgésico e antipirético indicado no alívio sintomático da dor ligeira a moderada e na redução da febre.",
+                    plain = "Serve para aliviar dores (como dor de cabeça, costas ou dentes) e para baixar a febre. Não trata a causa, mas dá alívio.",
+                    tip = "Use apenas a dose necessária e pelo menor tempo possível.",
+                ),
+                GuideSection(
+                    question = "Qual o intervalo mínimo entre tomas e a dose máxima?",
+                    excerpt = "Administrar com intervalo mínimo de 6 horas (habitualmente 6 a 8 horas), não excedendo a dose diária recomendada sem orientação médica.",
+                    plain = "Deixe passar pelo menos 6 a 8 horas entre comprimidos e não ultrapasse o máximo diário indicado na caixa (habitualmente 3 comprimidos em uso autónomo).",
+                    tip = "Atenção a antigripais ou outros medicamentos para a dor: muitos já contêm paracetamol e não devem ser somados.",
+                ),
+                GuideSection(
+                    question = "Posso tomar com ou sem comida?",
+                    excerpt = "A absorção oral é rápida; os alimentos podem atrasar ligeiramente o início de ação sem reduzir a eficácia total.",
+                    plain = "Pode tomar com água, com ou sem comida. Se tiver o estômago sensível, tome após uma refeição ligeira.",
+                    tip = "Se a dor ou febre persistirem por mais de 3 dias, consulte o seu médico ou ligue para a Linha SNS 24.",
                 ),
             ),
         ),
@@ -140,6 +166,21 @@ class LessonsRepository @Inject constructor() {
     fun allGuides() : List<HealthGuide> = guides
 
     fun getGuide(id : String) : HealthGuide? = guides.find { it.id == id }
+
+    fun guideIdFor(medication : Medication) : String? = LessonsRepository.guideIdFor(medication)
+
+    companion object {
+        fun guideIdFor(medication : Medication) : String? {
+            val text = "${medication.activeIngredient} ${medication.name}".lowercase()
+            return when {
+                "metformina" in text -> "metformina"
+                "losartan" in text -> "losartan"
+                "paracetamol" in text || "ben-u-ron" in text -> "paracetamol"
+                "chá" in text || "cha " in text || "ervan" in text -> "teas"
+                else -> null
+            }
+        }
+    }
 
     fun search(query : String) : List<HealthGuide> {
         val q = query.trim()

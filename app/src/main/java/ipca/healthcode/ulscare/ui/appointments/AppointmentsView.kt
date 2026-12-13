@@ -48,6 +48,7 @@ import ipca.healthcode.ulscare.ui.components.TextButtonLink
 import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.components.staggerItem
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -80,8 +81,8 @@ fun AppointmentsView(
             .verticalScroll(scrollState)
     ) {
         ScreenHeader(
-            eyebrow = "Consultas",
-            subtitle = nextAppointment?.let { "${it.dateText} · ${it.timeText}" } ?: "Agenda pessoal",
+            eyebrow = "",
+            subtitle = "",
             initials = settings.initials,
             onSearch = onSearch,
             onProfile = onProfile,
@@ -91,7 +92,7 @@ fun AppointmentsView(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Uls.metrics.screenPadding)
-                .padding(top = 28.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -118,17 +119,15 @@ fun AppointmentsView(
         }
 
         Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {
-            if (nextAppointment == null) {
+            if (uiState.isLoading) {
+                Box(Modifier.fillMaxWidth().height(140.dp).clip(UlsShapes.card).background(colors.fill))
+            } else if (nextAppointment == null) {
                 EmptyState(
                     icon = R.drawable.ph_calendar_dots_fill,
                     title = "Sem consultas marcadas",
-                    text = "Escreva as datas e prepare as perguntas para o médico. A app não se liga ao SNS 24."
-                )
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    text = "Adicionar consulta",
-                    icon = R.drawable.ph_plus_bold,
-                    onClick = { onAddEditAppointment(null) }
+                    text = "Escreva as datas e prepare as perguntas para o médico. A app não se liga ao SNS 24.",
+                    ctaLabel = "Adicionar consulta",
+                    onCta = { onAddEditAppointment(null) },
                 )
             } else {
                 NextAppointmentCard(

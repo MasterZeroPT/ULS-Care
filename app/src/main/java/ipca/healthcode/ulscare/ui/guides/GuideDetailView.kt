@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -31,16 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.Capsule
 import ipca.healthcode.ulscare.ui.components.FormScaffold
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.RowDivider
-import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SegmentedPillBar
 import ipca.healthcode.ulscare.ui.components.SectionHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.TrafficLightCard
 import ipca.healthcode.ulscare.ui.components.TrafficLightItem
 import ipca.healthcode.ulscare.ui.components.UlsCard
@@ -78,6 +77,7 @@ fun GuideDetailView(
         val tabs = listOf(
             "metformina" to "Metformina",
             "losartan" to "Losartan",
+            "paracetamol" to "Paracetamol",
             "teas" to "Chás",
             "surgery" to "Cirurgia",
             "discharge" to "Alta",
@@ -130,7 +130,10 @@ fun GuideDetailView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 52.dp)
-                                .pressable(onClick = { viewModel.selectSection(index) })
+                                .pressable(
+                                    onClick = { viewModel.selectSection(index) },
+                                    haptic = if (isSelected) null else HapticFeedbackType.SegmentTick,
+                                )
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -167,15 +170,10 @@ fun GuideDetailView(
                             style = Uls.type.caption,
                             color = colors.accent
                         )
-                        FixedTextSize {
-                            GlassPill(
-                                text = "Ouvir",
-                                icon = R.drawable.ph_speaker_high_fill,
-                                onClick = {
-                                    Speaker.speak("${activeSection.plain}. ${activeSection.tip}")
-                                }
-                            )
-                        }
+                        SpeakPill(
+                            speechText = "${activeSection.plain}. ${activeSection.tip}",
+                            compact = true,
+                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -196,6 +194,54 @@ fun GuideDetailView(
                             style = Uls.type.sub,
                             color = colors.ink2
                         )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    RowDivider(startIndent = 0.dp)
+                    Spacer(Modifier.height(12.dp))
+                    val saved = uiState.isCurrentQuestionSaved
+                    val actionBg = if (saved) colors.greenTint else colors.btnSecondaryBg
+                    val actionFg = if (saved) colors.green else colors.btnSecondaryFg
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(UlsShapes.small)
+                            .background(actionBg)
+                            .then(
+                                if (!saved) {
+                                    Modifier.pressable(
+                                        onClick = viewModel::saveCurrentQuestion,
+                                        role = Role.Button,
+                                        haptic = HapticFeedbackType.Confirm,
+                                    )
+                                } else Modifier
+                            )
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (saved) R.drawable.ph_check_bold else R.drawable.ph_question_fill
+                            ),
+                            contentDescription = null,
+                            tint = actionFg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (saved) {
+                                "Guardada para a próxima consulta"
+                            } else {
+                                "Não percebi mesmo assim · Guardar para a consulta"
+                            },
+                            style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+                            color = actionFg,
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    uiState.errorMessage?.let { msg ->
+                        Spacer(Modifier.height(10.dp))
+                        NoticeBox(text = msg, isError = true)
                     }
                 }
 
@@ -239,19 +285,6 @@ fun GuideDetailView(
                             )
                         }
                     }
-                }
-
-                Spacer(Modifier.height(14.dp))
-                SecondaryButton(
-                    text = "Guardar dúvida para a consulta",
-                    icon = R.drawable.ph_question_fill,
-                    onClick = viewModel::saveCurrentQuestion,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (uiState.savedMessage != null) {
-                    Spacer(Modifier.height(10.dp))
-                    NoticeBox(text = uiState.savedMessage!!, isError = false)
                 }
             }
         }

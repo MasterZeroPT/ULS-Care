@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,16 +31,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
@@ -72,27 +71,16 @@ fun NotTakenView(
                 color = colors.ink2,
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
-            FixedTextSize {
-                GlassPill(
-                    text = "Ouvir",
-                    icon = R.drawable.ph_speaker_high_fill,
-                    onClick = {
-                        Speaker.speak(
-                            "Não tomei ${uiState.medicationLabel}. Regra de segurança: nunca tome dois comprimidos juntos " +
-                                "para compensar o esquecimento. Se já estiver perto da próxima toma, salte esta e continue no horário habitual."
-                        )
-                    }
-                )
-            }
+            SpeakPill(
+                speechText = "Não tomei ${uiState.medicationLabel}. Regra de segurança: nunca tome dois comprimidos juntos " +
+                    "para compensar o esquecimento. Se já estiver perto da próxima toma, salte esta e continue no horário habitual.",
+                compact = true,
+            )
         }
         // Cartão âmbar de segurança («não tomar a dobrar»)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(UlsShapes.card)
-                .background(colors.orangeTint)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        UlsCard(
+            containerColor = colors.cardAmber,
+            contentPadding = 18.dp,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -107,6 +95,7 @@ fun NotTakenView(
                     icon = R.drawable.ph_shield_check_fill
                 )
             }
+            Spacer(Modifier.height(8.dp))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.ink)) {
@@ -117,6 +106,7 @@ fun NotTakenView(
                 style = Uls.type.sub,
                 color = colors.ink2
             )
+            Spacer(Modifier.height(8.dp))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.ink)) {

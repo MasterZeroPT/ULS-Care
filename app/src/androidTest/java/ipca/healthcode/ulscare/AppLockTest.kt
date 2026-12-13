@@ -49,11 +49,11 @@ class AppLockTest {
         var scenario = ActivityScenario.launch(MainActivity::class.java)
 
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Adulto").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)").performScrollTo().performTextInput("Ana")
+        compose.onNodeWithText("Adulto").performClick()
+        compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)").performTextInput("Ana")
         Espresso.closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
         waitForText("Ana!")
 
         // o bloqueio vem desligado

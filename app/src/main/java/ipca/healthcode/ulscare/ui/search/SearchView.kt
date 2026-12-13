@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.Medication
 import ipca.healthcode.ulscare.ui.components.Capsule
 import ipca.healthcode.ulscare.ui.components.EmptyState
@@ -46,6 +47,7 @@ fun SearchView(
     onSurgery : () -> Unit,
     onFalls : () -> Unit,
     onSummary : () -> Unit,
+    onQuestions : () -> Unit = {},
 ) {
     val viewModel : SearchViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -141,7 +143,11 @@ fun SearchView(
             GroupedList {
                 uiState.terms.forEachIndexed { index, term ->
                     if (index > 0) RowDivider()
-                    ListRow(title = term.term, subtitle = term.definition)
+                    ListRow(
+                        title = term.term,
+                        subtitle = term.definition,
+                        onClick = { Speaker.speak("${term.term}. ${term.definition}") }
+                    )
                 }
             }
         }
@@ -151,7 +157,11 @@ fun SearchView(
             GroupedList {
                 uiState.questions.forEachIndexed { index, question ->
                     if (index > 0) RowDivider()
-                    ListRow(title = question.text, subtitle = question.context)
+                    ListRow(
+                        title = question.text,
+                        subtitle = question.context,
+                        onClick = onQuestions
+                    )
                 }
             }
         }

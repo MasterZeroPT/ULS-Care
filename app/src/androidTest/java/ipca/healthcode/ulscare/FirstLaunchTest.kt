@@ -40,30 +40,29 @@ class FirstLaunchTest {
 
     private fun continueAs(profile : String, name : String? = null) {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText(profile).performScrollTo().performClick()
+        compose.onNodeWithText(profile).performClick()
         if (name != null) {
             compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)")
-                .performScrollTo()
                 .performTextInput(name)
             // o teclado muda o tamanho do ecrã: fecha-o antes de tocar no botão
             Espresso.closeSoftKeyboard()
             compose.waitForIdle()
         }
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
     }
 
     @Test
     fun primeiroArranqueNaoPedeConta() {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Já tenho conta · Entrar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").assertIsDisplayed()
+        compose.onNodeWithText("Já tenho conta · Entrar").assertIsDisplayed()
     }
 
     @Test
     fun semPerfilEscolhidoAvisaEmPortugues() {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
-        compose.onNodeWithText("Escolha quem vai usar a app.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
+        compose.onNodeWithText("Escolha quem vai usar a app.").assertIsDisplayed()
     }
 
     @Test
@@ -90,7 +89,7 @@ class FirstLaunchTest {
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText("Fotografar caixa")).fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText("Boa", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ricardo!", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -106,7 +105,7 @@ class FirstLaunchTest {
     @Test
     fun entrarSemDadosMostraErroSimples() {
         waitForText("Já tenho conta · Entrar")
-        compose.onNodeWithText("Já tenho conta · Entrar").performScrollTo().performClick()
+        compose.onNodeWithText("Já tenho conta · Entrar").performClick()
         waitForText("Entrar na sua conta")
         compose.onNode(hasText("Entrar") and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText("Escreva o seu email.").performScrollTo().assertIsDisplayed()

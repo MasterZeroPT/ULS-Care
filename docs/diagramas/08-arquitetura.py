@@ -43,8 +43,8 @@ def arrow(x, y0, y1, label):
     d.polygon([(x * S, y1 * S), ((x - 11) * S, (y1 - 20) * S), ((x + 11) * S, (y1 - 20) * S)], fill=PRIMARY)
     d.text(((x + 18) * S, ((y0 + y1) / 2 - 12) * S), label, font=font(14), fill=MUTED)
 
-d.text((W / 2 - d.textlength("Arquitetura Funcional da ULS Care — 4 camadas", font=font(22, True)) / 2, 18 * S),
-       "Arquitetura Funcional da ULS Care — 4 camadas", font=font(22, True), fill="#0D3B3D")
+d.text((W / 2 - d.textlength("Arquitetura Funcional da ULS-Care: 4 camadas", font=font(22, True)) / 2, 18 * S),
+       "Arquitetura Funcional da ULS-Care: 4 camadas", font=font(22, True), fill="#0D3B3D")
 
 BH = 84
 # Camada 1
@@ -60,8 +60,8 @@ arrow(850, y + 170, y + 170 + 62, "fotografar caixa ou receita")
 y = 70 + 170 + 62
 band(y, 170, "CAMADA 2 · Captura, Leitura e Privacidade no Telemóvel  (100% local · funciona sem rede)", "#E6F0EE")
 for (x, w), t, f in zip(spread(4), [["Jetpack CameraX", "mira central + auto-zoom"],
-                                    ["ML Kit Barcode (Plano A)", "DataMatrix UE + EAN-13"],
-                                    ["ML Kit OCR v2 Latin (Plano B)", "receitas, chás e suplementos"],
+                                    ["ML Kit Barcode (Plano A)", "DataMatrix (lateral/verso) + EAN-13"],
+                                    ["ML Kit OCR v2 Latin (Plano B)", "receitas, frente da caixa e chás"],
                                     ["Filtro local de anonimização", "nome, SNS, NIF, morada, códigos"]],
                         ["#F5F9F8"] * 3 + ["#FDF6E7"]):
     box(x, y + 62, w, BH, t, fill=f)
@@ -84,16 +84,16 @@ dx0, dx1 = 60, 830
 rr(dx0, y + 56, dx1, y + 296, "#F2F7FA", "#6B8886", r=12, w=2)
 text_c((dx0 + dx1) / 2, y + 86, ["Ambiente de DEMONSTRAÇÃO · perfis 100% fictícios"], font(16, True), fill=PRIMARY)
 text_c((dx0 + dx1) / 2, y + 110, ["D. Maria · Sr. António · Leonor · Ricardo · Ana"], font(14), fill=MUTED)
-for (x, w), t in zip(spread(3, dx0, dx1, margin=20, gap=16), [["Firebase Auth", "+ App Check"], ["Cloud Firestore", "(UE, eur3) + regras"],
-                                                             ["API LLM de demonstração", "(compatível OpenAI)"]]):
+for (x, w), t in zip(spread(3, dx0, dx1, margin=20, gap=16), [["Firebase Auth + App Check", "(só Extensão D01 · Cuidador)"], ["Cloud Firestore (UE, eur3)", "(só Extensão D01) + regras"],
+                                                             ["MedGemma 1.5 4B (llama.cpp)", "/v1/chat/completions · GBNF"]]):
     box(x, y + 150, w, BH, t)
 # prod
 px0, px1 = 870, 1640
 rr(px0, y + 56, px1, y + 296, "#F7F5EC", "#B5893D", r=12, w=2)
 text_c((px0 + px1) / 2, y + 86, ["Ambiente de PRODUÇÃO · ULSBE / SPMS"], font(16, True), fill="#7A5A1E")
 text_c((px0 + px1) / 2, y + 110, ["on-premise ou Cloud UE · DPA + Zero Data Retention"], font(14), fill=MUTED)
-for (x, w), t in zip(spread(3, px0, px1, margin=20, gap=16), [["MedGemma 27B", "(mesma API compatível OpenAI)"],
-                                                             ["Infarmed / Infomed", "folhetos oficiais"],
+for (x, w), t in zip(spread(3, px0, px1, margin=20, gap=16), [["MedGemma 27B (Produção)", "/v1/chat/completions · GBNF"],
+                                                             ["E-book ULSBE + Infomed", "conteúdos e folhetos oficiais"],
                                                              ["Backoffice editorial", "ULSBE"]]):
     box(x, y + 150, w, BH, t, outline="#B5893D")
 
@@ -106,3 +106,4 @@ text_c(850, yr + 39, ["Regras: a fotografia nunca sai do telemóvel · toda a le
 img = img.crop((0, 0, W, int((yr + 98) * S)))
 img.save(OUT)
 print("OK", img.size)
+

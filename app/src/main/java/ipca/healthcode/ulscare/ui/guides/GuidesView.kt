@@ -34,16 +34,15 @@ import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.components.BadgePill
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -72,8 +71,8 @@ fun GuidesView(
             .verticalScroll(scrollState)
     ) {
         ScreenHeader(
-            eyebrow = "Guias",
-            subtitle = "ULS Barcelos/Esposende",
+            eyebrow = "",
+            subtitle = "",
             initials = settings.initials,
             onSearch = onSearch,
             onProfile = onProfile,
@@ -83,7 +82,7 @@ fun GuidesView(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Uls.metrics.screenPadding)
-                .padding(top = 28.dp, bottom = 16.dp),
+                .padding(top = 8.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -101,18 +100,11 @@ fun GuidesView(
                     color = colors.ink2
                 )
             }
-            FixedTextSize {
-                GlassPill(
-                    text = "Ouvir",
-                    icon = R.drawable.ph_speaker_high_fill,
-                    onClick = {
-                        val termsSummary = uiState.terms.joinToString(". ") { "${it.term}: ${it.definition}" }
-                        Speaker.speak(
-                            "Guias práticos de saúde validados pela equipa da ULS Barcelos Esposende. Dicionário rápido: $termsSummary"
-                        )
-                    }
-                )
-            }
+            val termsSummary = uiState.terms.joinToString(". ") { "${it.term}: ${it.definition}" }
+            SpeakPill(
+                speechText = "Guias práticos de saúde validados pela equipa da ULS Barcelos Esposende. Dicionário rápido: $termsSummary",
+                compact = true
+            )
         }
 
         Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {

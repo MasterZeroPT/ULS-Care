@@ -21,6 +21,7 @@ import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.repositories.IntakeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -41,7 +42,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val dose = intent.getStringExtra(EXTRA_DOSE).orEmpty()
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 when (action) {
                     ACTION_ALARM -> handleAlarm(context, medId, medName, dose, time)

@@ -10,6 +10,7 @@ import ipca.healthcode.ulscare.repositories.IntakeRepository
 import ipca.healthcode.ulscare.repositories.MedicationRepository
 import ipca.healthcode.ulscare.repositories.QuestionRepository
 import ipca.healthcode.ulscare.repositories.SettingsRepository
+import ipca.healthcode.ulscare.ui.today.HistoryViewModel
 import ipca.healthcode.ulscare.ui.today.NotTakenViewModel
 import ipca.healthcode.ulscare.ui.today.TodayViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -170,6 +171,57 @@ class TodayAndNotTakenViewModelsTest {
         assertEquals(1, questions.size)
         assertEquals(Intake.key("m1", date, "08:00"), questions.single().intakeId)
         assertEquals("Posso tomar à tarde?", questions.single().text)
+    }
+
+    @Test
+    fun historyViewModelSelecionaDiaAnteriorEFiltraCaixasPorCriacao() = runBlocking {
+        val today = clock.todayDate()
+        val yesterdayMillis = clock.now - 86_400_000L
+        val yesterday = clock.dateKey(yesterdayMillis)
+        val futureDay = clock.dateKey(clock.now + 86_400_000L)
+
+        medRepo.save(
+            Medication(
+                id = "m_old",
+                name = "Metformina",
+                activeIngredient = "Metformina",
+                strength = "850 mg",
+                dose = "1 comp.",
+                times = listOf("08:00"),
+                stockQty = 10,
+                createdAt = clock.now - 5L * 86_400_000L,
+            )
+        )
+        medRepo.save(
+            Medication(
+                id = "m_today",
+                name = "Nova Caixa",
+                activeIngredient = "Vitamina D",
+                strength = "1000 UI",
+                dose = "1 comp.",
+                times = listOf("12:00"),
+                stockQty = 10,
+                createdAt = clock.now,
+            )
+        )
+        intakeRepo.register(medicationId = "m_old", date = yesterday, time = "08:00", status = IntakeStatus.TOMADA)
+
+        val vm = HistoryViewModel(medRepo, intakeRepo, clock)
+        val initial = withTimeout(3_000) { vm.uiState.first { it.selectedDateKey == today && it.selectedDoses.size == 2 } }
+        assertEquals("Tomas de hoje", initial.selectedDateTitle)
+
+        // Tentar selecionar dia futuro não altera seleção
+        vm.selectDate(futureDay)
+        assertEquals(today, vm.uiState.value.selectedDateKey)
+
+        // Selecionar ontem filtra a caixa criada só hoje e mostra toma de ontem como tomada
+        vm.selectDate(yesterday)
+        val onYesterday = withTimeout(3_000) {
+            vm.uiState.first { it.selectedDateKey == yesterday && !it.isSelectedToday }
+        }
+        assertEquals(1, onYesterday.selectedDoses.size)
+        assertEquals("m_old", onYesterday.selectedDoses.single().medication.id)
+        assertEquals(IntakeStatus.TOMADA, onYesterday.selectedDoses.single().intake?.status)
     }
 
     private fun timeMillisOn(year : Int, month : Int, day : Int, hour : Int, minute : Int) : Long =

@@ -9,6 +9,7 @@ import ipca.healthcode.ulscare.AppClock
 import ipca.healthcode.ulscare.repositories.MedicationRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,7 +24,7 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in HANDLED_ACTIONS) return
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val meds = medicationRepository.getActiveOnce()
                 ReminderScheduler.scheduleAll(context, meds, clock.nowMillis())

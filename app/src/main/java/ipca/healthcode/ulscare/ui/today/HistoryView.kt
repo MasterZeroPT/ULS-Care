@@ -1,7 +1,9 @@
 package ipca.healthcode.ulscare.ui.today
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,11 +52,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import ipca.healthcode.ulscare.LOCALE_PT
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.models.DoseOccurrence
 import ipca.healthcode.ulscare.models.IntakeStatus
 import ipca.healthcode.ulscare.models.Medication
+import ipca.healthcode.ulscare.repositories.LessonsRepository
+import ipca.healthcode.ulscare.toTimeHHmm
 import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassPill
@@ -63,14 +68,13 @@ import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
-import java.text.SimpleDateFormat
-import java.util.Date
 
 @Composable
 fun HistoryView(
     onBack : () -> Unit,
     onNotTaken : (medicationId : String, date : String, time : String) -> Unit,
     onGuide : (String) -> Unit,
+    onMedicationDetail : (String) -> Unit = {},
 ) {
     val viewModel : HistoryViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -109,12 +113,20 @@ fun HistoryView(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 uiState.weekDays.forEach { day ->
-                    WeekJournalCell(day = day, modifier = Modifier.weight(1f))
+                    WeekJournalCell(
+                        day = day,
+                        onClick = if (!day.isFuture) ({ viewModel.selectDate(day.dateKey) }) else null,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.sep))
 
-            SectionHeaderWithLink(title = "Tomas de hoje")
+            SectionHeaderWithLink(
+                title = uiState.selectedDateTitle,
+                linkLabel = if (!uiState.isSelectedToday) "Voltar a hoje" else null,
+                onLinkClick = { viewModel.selectDate(null) },
+            )
             Text(
                 "Toque no visto quando tomar. Fica guardado neste telemóvel, com quem registou.",
                 style = Uls.type.foot,
@@ -122,15 +134,19 @@ fun HistoryView(
             )
             Spacer(Modifier.height(10.dp))
 
-            if (uiState.todayDoses.isEmpty()) {
+            if (uiState.selectedDoses.isEmpty()) {
                 EmptyState(
                     icon = R.drawable.ph_pill_fill,
                     title = "Sem tomas agendadas",
-                    text = "Adicione uma caixa com horários regulares para registar as tomas do dia."
+                    text = if (uiState.isSelectedToday) {
+                        "Adicione uma caixa com horários regulares para registar as tomas do dia."
+                    } else {
+                        "Sem tomas regulares registadas para este dia."
+                    }
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    uiState.todayDoses.forEach { dose ->
+                    uiState.selectedDoses.forEach { dose ->
                         HistoryDoseRow(
                             dose = dose,
                             onSelect = { status -> viewModel.setDoseState(dose, status) }
@@ -143,15 +159,20 @@ fun HistoryView(
                 SectionHeaderWithLink(title = "Se precisar")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     uiState.prnMedications.forEach { med ->
+                        val guideId = LessonsRepository.guideIdFor(med)
                         PrnMedRow(
                             medication = med,
-                            onClick = { onGuide("metformina") }
+                            onClick = {
+                                if (guideId != null) onGuide(guideId) else onMedicationDetail(med.id)
+                            }
                         )
                     }
                 }
             }
 
-            uiState.todayDoses.firstOrNull()?.let { target ->
+            val notTakenTarget = uiState.selectedDoses.firstOrNull { it.intake == null }
+                ?: uiState.selectedDoses.lastOrNull()
+            notTakenTarget?.let { target ->
                 Spacer(Modifier.height(18.dp))
                 UlsCard(
                     onClick = { onNotTaken(target.medication.id, target.date, target.time) },
@@ -172,23 +193,54 @@ fun HistoryView(
             monthOffset = monthOffset,
             onMonthOffsetChange = { monthOffset = it },
             summariesProvider = { year, month -> viewModel.monthGrid(year, month) },
+            onSelectDate = { key ->
+                viewModel.selectDate(key)
+                monthOpen = false
+            },
+            onSelectToday = { viewModel.selectDate(null) },
             onDismiss = { monthOpen = false }
         )
     }
 }
 
 @Composable
-private fun WeekJournalCell(day : HistoryDayBadge, modifier : Modifier = Modifier) {
+private fun WeekJournalCell(
+    day : HistoryDayBadge,
+    onClick : (() -> Unit)?,
+    modifier : Modifier = Modifier,
+) {
     val colors = Uls.colors
     val ratio = if (day.total > 0) day.done.toFloat() / day.total else 0f
     val allDone = !day.isFuture && day.total > 0 && day.done >= day.total
     val partial = !day.isFuture && day.done > 0 && day.done < day.total
+    val cellShape = SquircleShape(18.dp)
 
     Column(
         modifier = modifier
-            .clip(SquircleShape(18.dp))
-            .background(if (day.isToday) colors.surface else Color.Transparent)
-            .then(if (day.isToday) Modifier.border(0.5.dp, colors.sep, SquircleShape(18.dp)) else Modifier)
+            .clip(cellShape)
+            .background(
+                when {
+                    day.isSelected -> colors.surface
+                    day.isToday -> colors.fill
+                    else -> Color.Transparent
+                }
+            )
+            .then(
+                when {
+                    day.isSelected -> Modifier.border(1.5.dp, colors.accent, cellShape)
+                    day.isToday -> Modifier.border(0.5.dp, colors.sep, cellShape)
+                    else -> Modifier
+                }
+            )
+            .semantics {
+                selected = day.isSelected
+                contentDescription = "${day.dayName} ${day.dayNum}, ${day.done} de ${day.total} tomadas"
+            }
+            .then(
+                if (onClick != null) {
+                    Modifier.pressable(onClick = onClick, role = Role.Tab, haptic = HapticFeedbackType.SegmentTick)
+                } else Modifier
+            )
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -198,6 +250,7 @@ private fun WeekJournalCell(day : HistoryDayBadge, modifier : Modifier = Modifie
             text = day.dayNum.toString(),
             style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
             color = when {
+                day.isSelected -> colors.accent
                 day.isToday -> colors.blue
                 day.isFuture -> colors.ink3
                 else -> colors.ink
@@ -261,10 +314,7 @@ private fun HistoryDoseRow(
     val colors = Uls.colors
     val intake = dose.intake
     val sub = when {
-        intake?.status == IntakeStatus.TOMADA -> {
-            val t = SimpleDateFormat("HH:mm", LOCALE_PT).format(Date(intake.registeredAt))
-            "Às $t · ${intake.registeredBy}"
-        }
+        intake?.status == IntakeStatus.TOMADA -> "Às ${intake.registeredAt.toTimeHHmm()} · ${intake.registeredBy}"
         intake?.status == IntakeStatus.NAO_TOMADA -> "Não tomou"
         intake?.status == IntakeStatus.DUVIDA -> "Com dúvida"
         else -> dose.medication.strength
@@ -301,76 +351,105 @@ private fun HistoryDoseRow(
     }
 }
 
-// Seletor de 3 estados (✕ / – / ✓) com transição animada, 108 × 36 dp.
+// Seletor de 3 estados (✕ / – / ✓) com pílula única deslizante (spring + háptica), 108 × 36 dp.
 @Composable
 private fun TriStateControl(
     current : IntakeStatus?,
     onSelect : (IntakeStatus?) -> Unit,
 ) {
     val colors = Uls.colors
-    Row(
+    val reduceMotion = Uls.metrics.reduceMotion
+    val activeIndex = when (current) {
+        IntakeStatus.NAO_TOMADA -> 0
+        null, IntakeStatus.DUVIDA -> 1
+        IntakeStatus.TOMADA -> 2
+    }
+    val pillOffset by animateDpAsState(
+        targetValue = 35.dp * activeIndex,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.80f, stiffness = 520f),
+        label = "triSlide"
+    )
+    val pillColor by animateColorAsState(
+        targetValue = when (current) {
+            IntakeStatus.NAO_TOMADA -> colors.red
+            IntakeStatus.TOMADA -> colors.green
+            IntakeStatus.DUVIDA -> colors.orangeTint
+            null -> colors.surface
+        },
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.80f, stiffness = 520f),
+        label = "triColor"
+    )
+    val shape = SquircleShape(14.dp)
+    val segmentShape = SquircleShape(11.dp)
+
+    Box(
         modifier = Modifier
-            .height(36.dp)
-            .clip(SquircleShape(14.dp))
+            .size(width = 108.dp, height = 36.dp)
+            .clip(shape)
             .background(colors.fill)
-            .border(1.dp, colors.sep, SquircleShape(14.dp))
-            .padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .border(1.dp, colors.sep, shape)
+            .padding(2.dp)
     ) {
-        TriSegment(
-            selected = current == IntakeStatus.NAO_TOMADA,
-            activeBg = colors.red,
-            activeTint = colors.onAccent,
-            label = "Não tomei",
-            onClick = { onSelect(IntakeStatus.NAO_TOMADA) }
-        ) { tint ->
-            Icon(painterResource(R.drawable.ph_x_bold), contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
-        }
-        TriSegment(
-            selected = current == null,
-            activeBg = colors.surface,
-            activeTint = colors.ink,
-            label = "Sem registo",
-            onClick = { onSelect(null) }
-        ) { tint ->
-            Text("–", style = Uls.type.headline, color = tint)
-        }
-        TriSegment(
-            selected = current == IntakeStatus.TOMADA,
-            activeBg = colors.green,
-            activeTint = colors.onAccent,
-            label = "Tomei",
-            onClick = { onSelect(IntakeStatus.TOMADA) }
-        ) { tint ->
-            Icon(painterResource(R.drawable.ph_check_bold), contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+        Box(
+            modifier = Modifier
+                .offset(x = pillOffset)
+                .size(width = 34.dp, height = 32.dp)
+                .shadow(2.dp, segmentShape)
+                .clip(segmentShape)
+                .background(pillColor)
+        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TriSegmentHitbox(
+                selected = current == IntakeStatus.NAO_TOMADA,
+                activeTint = colors.onAccent,
+                label = "Não tomei",
+                haptic = HapticFeedbackType.SegmentTick,
+                onClick = { onSelect(IntakeStatus.NAO_TOMADA) }
+            ) { tint ->
+                Icon(painterResource(R.drawable.ph_x_bold), contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+            }
+            TriSegmentHitbox(
+                selected = current == null,
+                activeTint = colors.ink,
+                label = "Sem registo",
+                haptic = HapticFeedbackType.SegmentTick,
+                onClick = { onSelect(null) }
+            ) { tint ->
+                Text("–", style = Uls.type.headline, color = tint)
+            }
+            TriSegmentHitbox(
+                selected = current == IntakeStatus.TOMADA,
+                activeTint = colors.onAccent,
+                label = "Tomei",
+                haptic = HapticFeedbackType.Confirm,
+                onClick = { onSelect(IntakeStatus.TOMADA) }
+            ) { tint ->
+                Icon(painterResource(R.drawable.ph_check_bold), contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun TriSegment(
+private fun TriSegmentHitbox(
     selected : Boolean,
-    activeBg : Color,
     activeTint : Color,
     label : String,
+    haptic : HapticFeedbackType,
     onClick : () -> Unit,
     icon : @Composable (Color) -> Unit,
 ) {
     val colors = Uls.colors
-    val bg by animateColorAsState(
-        targetValue = if (selected) activeBg else Color.Transparent,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
-        label = "triBg"
-    )
     val tint = if (selected) activeTint else colors.ink3
     Box(
         modifier = Modifier
             .size(width = 34.dp, height = 32.dp)
-            .then(if (selected) Modifier.shadow(2.dp, SquircleShape(11.dp)) else Modifier)
             .clip(SquircleShape(11.dp))
-            .background(bg)
-            .pressable(onClick = onClick, role = Role.RadioButton, pressedScale = 0.92f)
+            .pressable(onClick = onClick, role = Role.RadioButton, pressedScale = 0.92f, haptic = haptic)
             .semantics {
                 this.selected = selected
                 contentDescription = label

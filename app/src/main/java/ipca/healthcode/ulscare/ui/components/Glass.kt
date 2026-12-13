@@ -4,9 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -28,13 +27,13 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-// «Vidro» do mockup (classe .lg-on do uls.css), copiado camada a camada:
-//  - por baixo, o desfoque e a refração do conteúdo que passa por trás, com a biblioteca
-//    Haze (github.com/chrisbanes/haze): o ecrã marca-se com hazeSource e cada peça com hazeGlass;
-//  - por cima, o gradiente do mockup, a aresta de luz por dentro e a sombra por fora
-//    (Modifier.dropShadow / innerShadow fazem o mesmo que o box-shadow do CSS).
-// Sem Android 12 ou com «Reduzir transparências» não há desfoque e o vidro fica opaco.
+// «Vidro» do mockup (classe .lg-on do uls.css), otimizado para 120Hz:
+//  - 1 única dropShadow calibrada por peça (em vez de 2+ passes);
+//  - hazeGlass apenas quando as transparências estão ativas E fora de transições push/pop (LocalGlassLiveBlur);
+//  - drawWithCache guarda outline, gradientes e aresta de luz 1dp em cache sem alocações por frame
+//    e sem passes extra de innerShadow.
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+val LocalGlassLiveBlur = staticCompositionLocalOf { true }
 
 // claro: rgba(250,250,252,.58) sobre linear-gradient(160deg, …)
 private val lightStops = arrayOf(
@@ -56,6 +55,20 @@ private val darkStops = arrayOf(
 )
 private val darkVeil = Color(60, 62, 70).copy(alpha = 0.42f)
 
+private val lightGlassShadowColor = Color(20, 22, 30).copy(alpha = 0.09f)
+private val darkGlassShadowColor = Color.Black.copy(alpha = 0.38f)
+
+private val lightRimColors = listOf(
+    Color.White.copy(alpha = 0.92f),
+    Color.White.copy(alpha = 0.35f),
+    Color(0xFF101413).copy(alpha = 0.06f),
+)
+private val darkRimColors = listOf(
+    Color.White.copy(alpha = 0.32f),
+    Color.White.copy(alpha = 0.06f),
+    Color.White.copy(alpha = 0.14f),
+)
+
 // corner = null: cápsula ou círculo (metade da altura).
 @Composable
 fun Modifier.glass(
@@ -66,21 +79,21 @@ fun Modifier.glass(
     val colors = Uls.colors
     val dark = colors.isDark
     val hazeState = LocalHazeState.current
-    val blurOn = Uls.metrics.glassBlur && hazeState != null
+    val glassEnabled = Uls.metrics.glassBlur
+    val liveBlur = glassEnabled && hazeState != null && LocalGlassLiveBlur.current
 
-    // sombra de fora (box-shadow sem inset)
-    var m = if (dark) {
-        this
-            .dropShadow(shape, Shadow(radius = 28.dp, color = Color.Black.copy(alpha = 0.55f), spread = (-6).dp, offset = DpOffset(0.dp, 10.dp)))
-            .dropShadow(shape, Shadow(radius = 6.dp, color = Color.Black.copy(alpha = 0.35f), spread = (-2).dp, offset = DpOffset(0.dp, 2.dp)))
-    } else {
-        this
-            .dropShadow(shape, Shadow(radius = 20.dp, color = Color(20, 22, 30).copy(alpha = 0.16f), spread = (-10).dp, offset = DpOffset(0.dp, 8.dp)))
-            .dropShadow(shape, Shadow(radius = 3.dp, color = Color(20, 22, 30).copy(alpha = 0.04f), offset = DpOffset(0.dp, 1.dp)))
-    }
+    // 1 única sombra projetada leve por peça (reduz passes GPU por frame)
+    var m = this.dropShadow(
+        shape,
+        if (dark) {
+            Shadow(radius = 20.dp, color = darkGlassShadowColor, spread = (-6).dp, offset = DpOffset(0.dp, 8.dp))
+        } else {
+            Shadow(radius = 16.dp, color = lightGlassShadowColor, spread = (-6).dp, offset = DpOffset(0.dp, 6.dp))
+        }
+    )
 
-    if (blurOn) {
-        // o Haze só desfoca e refrata: a cor e as arestas são as do mockup, desenhadas a seguir
+    if (glassEnabled && LocalGlassLiveBlur.current && hazeState != null) {
+        // o Haze só desfoca e refrata: a cor e as arestas são desenhadas em cache a seguir
         val style = remember(corner, dark, strong) {
             GlassStyle {
                 shape(if (corner == null) ContinuousRoundedCornerShape(50) else ContinuousRoundedCornerShape(corner))
@@ -104,40 +117,39 @@ fun Modifier.glass(
         m = m.hazeGlass(input = HazeInput.Sources(hazeState), style = style)
     }
 
-    // Com «Reduzir transparências» ligado (blurOn = false), a superfície fica totalmente opaca e contrastada.
-    val lightStopScale = if (blurOn) (if (strong) 0.54f else 0.38f) else 0f
-    val lightVeilAlpha = if (blurOn) (if (strong) 0.44f else 0.30f) else 0f
-    m = m.drawBehind {
+    // Com «Reduzir transparências» ligado (glassEnabled = false), a superfície fica opaca.
+    // Durante transições de ecrã (glassEnabled = true, liveBlur = false), mantém o gradiente translúcido sem shader SkSL.
+    val lightStopScale = if (glassEnabled) (if (strong) 0.54f else 0.38f) else 0f
+    val lightVeilColor = if (glassEnabled) lightVeil.copy(alpha = if (strong) 0.44f else 0.30f) else colors.surface
+    val darkVeilColor = if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil
+    return m.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        if (!blurOn) {
-            drawOutline(outline, colors.surface)
-            drawOutline(outline, colors.sep, style = Stroke(width = 1.dp.toPx()))
-        } else if (dark) {
-            val (start, end) = cssGradientLine(size, 135f)
-            drawOutline(outline, Brush.linearGradient(*darkStops, start = start, end = end))
-            drawOutline(outline, if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil)
+        val rimStroke = Stroke(width = 1.dp.toPx())
+        if (!glassEnabled) {
+            onDrawBehind {
+                drawOutline(outline, colors.surface)
+                drawOutline(outline, colors.sep, style = rimStroke)
+            }
         } else {
-            val stops = lightStops.map { (p, c) -> p to c.copy(alpha = c.alpha * lightStopScale) }.toTypedArray()
-            val (start, end) = cssGradientLine(size, 160f)
-            drawOutline(outline, Brush.linearGradient(*stops, start = start, end = end))
-            drawOutline(outline, lightVeil.copy(alpha = lightVeilAlpha))
+            val rimBrush = Brush.verticalGradient(if (dark) darkRimColors else lightRimColors)
+            val gradBrush = if (dark) {
+                val (start, end) = cssGradientLine(size, 135f)
+                Brush.linearGradient(*darkStops, start = start, end = end)
+            } else {
+                val stops = Array(lightStops.size) { i ->
+                    val (p, c) = lightStops[i]
+                    p to c.copy(alpha = c.alpha * lightStopScale)
+                }
+                val (start, end) = cssGradientLine(size, 160f)
+                Brush.linearGradient(*stops, start = start, end = end)
+            }
+            val veilColor = if (dark) darkVeilColor else lightVeilColor
+            onDrawBehind {
+                drawOutline(outline, gradBrush)
+                drawOutline(outline, veilColor)
+                drawOutline(outline, rimBrush, style = rimStroke)
+            }
         }
-    }
-
-    if (!blurOn) return m
-
-    // aresta de luz por dentro (box-shadow inset) apenas no modo vidro ativo
-    return if (dark) {
-        m
-            .innerShadow(shape, Shadow(radius = 1.dp, color = Color.White.copy(alpha = 0.35f), spread = (-1).dp, offset = DpOffset(1.5.dp, 1.5.dp)))
-            .innerShadow(shape, Shadow(radius = 1.dp, color = Color.White.copy(alpha = 0.18f), spread = (-0.5).dp, offset = DpOffset((-1).dp, (-1).dp)))
-            .innerShadow(shape, Shadow(radius = 8.dp, color = Color.White.copy(alpha = 0.05f)))
-            .innerShadow(shape, Shadow(radius = 18.dp, color = Color.Black.copy(alpha = 0.4f), spread = (-14).dp, offset = DpOffset(0.dp, (-10).dp)))
-    } else {
-        m
-            .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White.copy(alpha = 0.75f), spread = 1.dp))
-            .innerShadow(shape, Shadow(radius = 1.dp, color = Color.White, spread = (-0.5).dp, offset = DpOffset(0.dp, 1.5.dp)))
-            .innerShadow(shape, Shadow(radius = 14.dp, color = Color.Black.copy(alpha = 0.06f), spread = (-12).dp, offset = DpOffset(0.dp, (-8).dp)))
     }
 }
 

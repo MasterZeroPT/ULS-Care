@@ -1,9 +1,18 @@
 package ipca.healthcode.ulscare.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,26 +43,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,12 +122,24 @@ fun AdherenceRing(
     modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
+    val reduceMotion = Uls.metrics.reduceMotion
+    var appeared by remember { mutableStateOf(reduceMotion) }
+    var settled by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (!reduceMotion) {
+            appeared = true
+            kotlinx.coroutines.delay(950)
+            settled = true
+        }
+    }
     val target = if (appeared) ratio.coerceIn(0.001f, 1f) else 0f
     val animRatio by animateFloatAsState(
         targetValue = target,
-        animationSpec = tween(durationMillis = 900, easing = BevelEase),
+        animationSpec = when {
+            reduceMotion -> tween(0)
+            !settled -> tween(durationMillis = 900, easing = BevelEase)
+            else -> spring(dampingRatio = 0.56f, stiffness = 240f)
+        },
         label = "ring"
     )
     val wellColor = if (colors.isDark) colors.well else BevelRingPalette.lightWell
@@ -124,18 +155,31 @@ fun AdherenceRing(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(modifier = Modifier.size(106.dp), contentAlignment = Alignment.Center) {
-            // Prato exterior
+            // Prato exterior com rebordo e sombra de contacto
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .dropShadow(
+                        CircleShape,
+                        Shadow(
+                            radius = if (colors.isDark) 14.dp else 2.dp,
+                            spread = if (colors.isDark) (-8).dp else 0.dp,
+                            color = Color.Black.copy(alpha = if (colors.isDark) 0.60f else 0.04f),
+                            offset = DpOffset(0.dp, if (colors.isDark) 6.dp else 1.dp)
+                        )
+                    )
                     .clip(CircleShape)
                     .background(
-                        if (colors.isDark) Brush.verticalGradient(listOf(colors.surface2, colors.surface))
+                        if (colors.isDark) Brush.verticalGradient(listOf(Color(0xFF33353C), Color(0xFF2A2C31)))
                         else Brush.verticalGradient(listOf(colors.surface, colors.surface))
                     )
-                    .border(0.5.dp, colors.sep, CircleShape)
+                    .border(
+                        0.5.dp,
+                        if (colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.10f),
+                        CircleShape
+                    )
             )
-            // Sulco interior (inset 6.8 dp)
+            // Sulco interior (inset 6.8 dp) com profundidade + aresta inferior iluminada
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -145,9 +189,17 @@ fun AdherenceRing(
                     .innerShadow(
                         CircleShape,
                         Shadow(
-                            radius = 3.dp,
-                            color = Color.Black.copy(alpha = if (colors.isDark) 0.60f else 0.10f),
-                            offset = DpOffset(1.5.dp, 2.dp)
+                            radius = if (colors.isDark) 5.dp else 4.dp,
+                            color = Color.Black.copy(alpha = if (colors.isDark) 0.60f else 0.11f),
+                            offset = DpOffset(2.dp, 2.5.dp)
+                        )
+                    )
+                    .innerShadow(
+                        CircleShape,
+                        Shadow(
+                            radius = 2.dp,
+                            color = Color.White.copy(alpha = if (colors.isDark) 0.04f else 0.75f),
+                            offset = DpOffset((-1.5).dp, (-1.5).dp)
                         )
                     )
             )
@@ -159,7 +211,7 @@ fun AdherenceRing(
                 drawArc(
                     brush = Brush.linearGradient(listOf(endColor, startColor)),
                     startAngle = -90f,
-                    sweepAngle = 360f * animRatio,
+                    sweepAngle = 360f * animRatio.coerceIn(0f, 1.04f),
                     useCenter = false,
                     topLeft = Offset(pad, pad),
                     size = arcSize,
@@ -174,8 +226,8 @@ fun AdherenceRing(
                     .dropShadow(
                         CircleShape,
                         Shadow(
-                            radius = 10.dp,
-                            color = Color.Black.copy(alpha = if (colors.isDark) 0.70f else 0.16f),
+                            radius = 8.dp,
+                            color = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.10f),
                             spread = (-3).dp,
                             offset = DpOffset(0.dp, 4.dp)
                         )
@@ -185,23 +237,44 @@ fun AdherenceRing(
                         if (colors.isDark) Brush.verticalGradient(listOf(BevelRingPalette.darkDiscTop, BevelRingPalette.darkDiscBottom))
                         else Brush.verticalGradient(listOf(colors.surface, colors.surface2))
                     )
+                    .innerShadow(
+                        CircleShape,
+                        Shadow(
+                            radius = 0.5.dp,
+                            color = Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.95f),
+                            offset = DpOffset(0.dp, 1.dp)
+                        )
+                    )
                     .border(0.5.dp, colors.sep, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    buildAnnotatedString {
-                        append(valueText)
-                        if (unitText.isNotEmpty()) {
-                            withStyle(SpanStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.ink3)) {
-                                append(unitText)
-                            }
+                AnimatedContent(
+                    targetState = valueText to unitText,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (slideInVertically(tween(220)) { it / 2 } + fadeIn(tween(180))) togetherWith
+                                (slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(140)))
                         }
                     },
-                    style = Uls.type.title.copy(fontSize = 23.sp, fontWeight = FontWeight.SemiBold),
-                    color = colors.ink,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                    label = "ringVal"
+                ) { (num, unit) ->
+                    Text(
+                        buildAnnotatedString {
+                            append(num)
+                            if (unit.isNotEmpty()) {
+                                withStyle(SpanStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.ink3)) {
+                                    append(unit)
+                                }
+                            }
+                        },
+                        style = Uls.type.title.copy(fontSize = 23.sp, fontWeight = FontWeight.SemiBold),
+                        color = colors.ink,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -229,7 +302,7 @@ fun MedBoxArt(
     Box(
         modifier = modifier
             .size(width = width, height = height)
-            .dropShadow(boxShape, Shadow(radius = 8.dp, color = Color.Black.copy(alpha = 0.10f), offset = DpOffset(0.dp, 4.dp)))
+            .dropShadow(boxShape, Shadow(radius = 10.dp, color = Color.Black.copy(alpha = 0.10f), offset = DpOffset(0.dp, 5.dp)))
             .clip(boxShape)
             .background(Brush.verticalGradient(listOf(MedBoxPalette.boxTop, MedBoxPalette.boxBottom)))
             .border(1.2.dp, MedBoxPalette.boxBorder, boxShape)
@@ -332,99 +405,257 @@ fun SegmentedBar(
     }
 }
 
-// Mostrador semicircular 0–30 dias («Quanto tenho em casa» à Bevel).
+// Mostrador semicircular 0–30 dias («Quanto tenho em casa» 1:1 com stockDial do mockup).
 @Composable
 fun StockDial(
     days : Int,
     modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
+    val dark = colors.isDark
+    val reduceMotion = Uls.metrics.reduceMotion
+    var appeared by remember { mutableStateOf(reduceMotion) }
+    LaunchedEffect(reduceMotion) {
+        if (!reduceMotion) appeared = true
+    }
     val clamped = days.coerceIn(0, 30)
-    val animDays by animateFloatAsState(
-        targetValue = if (appeared) clamped.toFloat() else 0f,
-        animationSpec = tween(durationMillis = 900, easing = BevelEase),
-        label = "stockDial"
+    // Progresso dos traços em sequência (i * 14 ms até ~1700 ms) + marcador
+    val animProgress by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 1200, easing = BevelEase),
+        label = "stockDialSweep"
     )
+    val numReveal by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 900, delayMillis = 120, easing = BevelEase),
+        label = "stockDialNumber"
+    )
+    val animDays = clamped * animProgress
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val displayFont = Uls.type.display.fontFamily
+    val layerPaint = remember { Paint() }
+    val dstInPaint = remember { Paint().apply { blendMode = BlendMode.DstIn } }
+    val stars = remember {
+        var s = 3L
+        fun nextRand() : Float {
+            s = (s * 48271L) % 2147483647L
+            return s / 2147483647f
+        }
+        List(34) {
+            Triple(nextRand(), nextRand(), Triple(0.6f + nextRand() * 1.3f, 0.25f + nextRand() * 0.50f, Unit))
+        }
+    }
 
-    Box(
-        modifier = modifier.fillMaxWidth().height(236.dp).clipToBounds(),
-        contentAlignment = Alignment.Center
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(402f / 290f)
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val cx = w / 2f
-            val cy = 26.dp.toPx()
-            val radius = min(w * 0.49f, 198.dp.toPx())
+        val w = size.width
+        val scale = w / 402f
+        val cx = w / 2f
+        val cy = 52f * scale
+        val radius = 206f * scale
 
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (colors.isDark) listOf(colors.surface2, colors.well, colors.bg)
-                    else listOf(colors.surface, colors.surface2, colors.bg),
-                    center = Offset(cx, cy + radius * 0.25f),
-                    radius = radius * 1.05f
-                ),
-                radius = radius,
-                center = Offset(cx, cy)
-            )
-            drawCircle(
-                color = colors.sep,
-                radius = radius,
-                center = Offset(cx, cy),
-                style = Stroke(width = 1.dp.toPx())
-            )
+        fun angRad(v : Float) = (150.0 - v * 4.0) * PI / 180.0
+        fun pt(v : Float, r : Float) : Offset {
+            val rad = angRad(v)
+            return Offset(cx + cos(rad).toFloat() * r, cy + sin(rad).toFloat() * r)
+        }
 
-            // Traços de 0 a 30 dias (arco de 150° a 30°)
-            for (i in 0..120) {
-                val v = i / 4f
-                val major = i == 0 || i == 28 || i == 120
-                val angRad = (150.0 - v * 4.0) * PI / 180.0
-                val rIn = radius - (if (major) 22.dp.toPx() else 16.dp.toPx())
-                val rOut = radius - 5.dp.toPx()
-                val p1 = Offset(cx + cos(angRad).toFloat() * rIn, cy + sin(angRad).toFloat() * rIn)
-                val p2 = Offset(cx + cos(angRad).toFloat() * rOut, cy + sin(angRad).toFloat() * rOut)
-                val lit = v <= animDays
-                val warn = v <= 7f
-                val strokeColor = when {
-                    lit && warn -> colors.orange
-                    lit -> colors.ink
-                    warn -> colors.orange.copy(alpha = 0.35f)
-                    major -> colors.ink3
-                    else -> colors.sep
-                }
-                drawLine(
-                    color = strokeColor,
-                    start = p1,
-                    end = p2,
-                    strokeWidth = (if (major) 2.2.dp else 1.4.dp).toPx(),
-                    cap = StrokeCap.Round
+        // Céu estrelado discreto do modo escuro
+        if (dark) {
+            stars.forEach { (rx, ry, extra) ->
+                val (starR, starAlpha, _) = extra
+                drawCircle(
+                    color = Color.White.copy(alpha = starAlpha * 0.55f),
+                    radius = starR * scale,
+                    center = Offset(rx * w, ry * 280f * scale)
                 )
             }
+        }
 
-            // Marcador circular na posição atual
-            val markAngle = (150.0 - animDays * 4.0) * PI / 180.0
-            val markR = radius - 13.dp.toPx()
-            val markCenter = Offset(cx + cos(markAngle).toFloat() * markR, cy + sin(markAngle).toFloat() * markR)
-            drawCircle(color = colors.surface, radius = 7.dp.toPx(), center = markCenter)
-            drawCircle(
-                color = if (clamped <= 7) colors.orange else colors.green,
-                radius = 7.dp.toPx(),
-                center = markCenter,
-                style = Stroke(width = 3.5.dp.toPx())
+        // Disco radial 3D (sangra nas laterais porque R = 206 em largura 402)
+        val discCenter = Offset(cx, cy - radius + 2f * radius * 0.20f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to if (dark) Color(0xFF2B2D33) else Color(0xFFFFFFFF),
+                0.72f to if (dark) Color(0xFF18191D) else Color(0xFFF3F4F6),
+                1f to if (dark) Color(0xFF111215) else Color(0xFFE9EAED),
+                center = discCenter,
+                radius = radius * 1.6f
+            ),
+            radius = radius,
+            center = Offset(cx, cy)
+        )
+
+        // Banda periférica (.sdBand)
+        drawCircle(
+            brush = Brush.radialGradient(
+                0.86f to Color.Transparent,
+                1f to (if (dark) Color.Black else Color(0xFFDADBDF)).copy(alpha = 0.90f),
+                center = Offset(cx, cy),
+                radius = radius
+            ),
+            radius = radius,
+            center = Offset(cx, cy)
+        )
+
+        // Aresta de luz exterior (.sd-rim)
+        drawCircle(
+            color = if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.95f),
+            radius = radius - 0.5f * scale,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1f * scale)
+        )
+
+        // Traços i ∈ [-10, 130] com fade nas extremidades e aviso laranja nos primeiros 7 dias
+        for (i in -10..130) {
+            val v = i / 4f
+            val major = i == 0 || i == 28 || i == 120
+            val rIn = radius - (if (major) 22f else 16f) * scale
+            val rOut = radius - 5f * scale
+            val fade = when {
+                v < 0f -> (1f + v / 2.5f).coerceIn(0f, 1f)
+                v > 30f -> (1f - (v - 30f) / 2.5f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+            if (fade <= 0f) continue
+            val lit = v >= 0f && v <= animDays
+            val warn = v >= 0f && v <= 7f
+            val strokeColor = when {
+                lit && warn -> if (dark) Color(0xFFF59A3C) else Color(0xFFF08A24)
+                lit -> if (dark) Color(0xFFF2F2F4) else Color(0xFF1C1D22)
+                warn -> if (dark) Color(0xFF6A4A2A) else Color(0xFFF6C58F)
+                major -> if (dark) Color(0xFF6B6D75) else Color(0xFFA9AAAF)
+                else -> if (dark) Color(0xFF3A3C43) else Color(0xFFD3D4D8)
+            }.copy(alpha = fade)
+            drawLine(
+                color = strokeColor,
+                start = pt(v, rIn),
+                end = pt(v, rOut),
+                strokeWidth = (if (major) 2.2f else 1.5f) * scale,
+                cap = StrokeCap.Round
             )
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Text(
-                text = days.toString(),
-                style = Uls.type.display.copy(fontSize = 72.sp, lineHeight = 76.sp, fontWeight = FontWeight.Bold),
-                color = colors.ink,
-            )
+        // Etiquetas rodadas ao longo da escala: 0, 7, 30 dias
+        val labelFontSize = with(density) { (13f * scale).toSp() }
+        val labelStyle = TextStyle(
+            fontFamily = displayFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = labelFontSize,
+            letterSpacing = with(density) { (-0.08f * scale).toSp() },
+            color = colors.ink2,
+        )
+        listOf(0f to "0", 7f to "7", 30f to "30 dias").forEach { (v, txt) ->
+            val p = pt(v, radius - 40f * scale)
+            val rot = (150f - v * 4f) - 90f
+            val measured = textMeasurer.measure(txt, style = labelStyle)
+            withTransform({
+                rotate(degrees = rot, pivot = p)
+            }) {
+                drawText(
+                    textLayoutResult = measured,
+                    topLeft = Offset(
+                        x = p.x - measured.size.width / 2f,
+                        y = p.y - measured.firstBaseline
+                    )
+                )
+            }
         }
+
+        // Número central em padrão dot-matrix (camada de pontos + máscara DstIn do texto)
+        val numStr = days.toString()
+        val numFontSize = with(density) { (156f * scale).toSp() }
+        val numStyle = TextStyle(
+            fontFamily = displayFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = numFontSize,
+            letterSpacing = with(density) { (-3f * scale).toSp() },
+            color = Color.White,
+        )
+        val numLayout = textMeasurer.measure(numStr, style = numStyle)
+        val baselineY = 196f * scale
+        val numLeft = cx - numLayout.size.width / 2f
+        val numTop = baselineY - numLayout.firstBaseline
+        val numCenter = Offset(cx, numTop + numLayout.size.height / 2f)
+        val numScale = 0.90f + 0.10f * numReveal
+        val dotColor = if (dark) Color(0xFFF2F2F4) else Color(0xFF1C1D22)
+        val pitch = 6.2f * scale
+        val dotRadius = 2.25f * scale
+        val glyphBounds = Rect(
+            left = numLeft - pitch,
+            top = numTop - pitch,
+            right = numLeft + numLayout.size.width + pitch,
+            bottom = numTop + numLayout.size.height + pitch,
+        )
+
+        withTransform({
+            scale(scaleX = numScale, scaleY = numScale, pivot = numCenter)
+        }) {
+            drawContext.canvas.saveLayer(glyphBounds, layerPaint)
+            val startCol = ((numLeft - pitch) / pitch).toInt()
+            val endCol = ((numLeft + numLayout.size.width + pitch) / pitch).toInt()
+            val startRow = ((numTop - pitch) / pitch).toInt()
+            val endRow = ((numTop + numLayout.size.height + pitch) / pitch).toInt()
+            for (row in startRow..endRow) {
+                val dotY = row * pitch + pitch / 2f
+                for (col in startCol..endCol) {
+                    val dotX = col * pitch + pitch / 2f
+                    drawCircle(
+                        color = dotColor.copy(alpha = numReveal),
+                        radius = dotRadius,
+                        center = Offset(dotX, dotY),
+                    )
+                }
+            }
+            drawContext.canvas.saveLayer(glyphBounds, dstInPaint)
+            drawText(
+                textLayoutResult = numLayout,
+                color = Color.White,
+                topLeft = Offset(numLeft, numTop)
+            )
+            drawContext.canvas.restore()
+            drawContext.canvas.restore()
+        }
+
+        // Marcador circular branco/escuro com aro laranja e sombra projetada
+        val markPos = pt(animDays.coerceIn(0f, 30f), radius - 13f * scale)
+        val markR = 7f * scale
+        drawCircle(
+            brush = Brush.radialGradient(
+                0f to Color.Black.copy(alpha = 0.28f),
+                1f to Color.Transparent,
+                center = markPos + Offset(0f, 2.2f * scale),
+                radius = markR + 4.5f * scale
+            ),
+            radius = markR + 4.5f * scale,
+            center = markPos + Offset(0f, 2.2f * scale)
+        )
+        drawCircle(
+            color = if (dark) Color(0xFF1C1D22) else Color.White,
+            radius = markR,
+            center = markPos
+        )
+        drawCircle(
+            color = if (dark) Color(0xFFF59A3C) else Color(0xFFF08A24),
+            radius = markR,
+            center = markPos,
+            style = Stroke(width = 3.5f * scale)
+        )
+
+        // Máscara suave dos 24% do topo (.stock-dial mask-image)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.24f to Color.Black,
+                1f to Color.Black,
+            ),
+            blendMode = BlendMode.DstIn
+        )
     }
 }
 

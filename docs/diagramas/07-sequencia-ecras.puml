@@ -1,35 +1,36 @@
 @startuml seq-01-entrar
 !include estilo.iuml
-title Ecrã «Entrar / Criar conta» (LoginView)
+title Ecrã «Acesso / Entrar / Criar conta» (LoginView) · MVP Local vs. Extensão D01
 autonumber
 actor Utilizador as U
 participant LoginView as V
 participant LoginViewModel as VM
-participant "Firebase Auth" as A
-database "Firestore\nusers" as DB
-U -> V : escreve nome, email e palavra-passe
-V -> VM : updateEmail() / updatePassword()
-U -> V : toca «Entrar» ou «Criar conta»
-V -> VM : submit(onSuccess)
-VM -> VM : isValid()
-alt campos inválidos
-  VM --> V : uiState.error
-else criar conta
-  VM -> A : createUserWithEmailAndPassword()
-  A --> VM : utilizador criado
-  VM -> A : updateProfile(displayName)
-  VM -> DB : users/{uid}.set(User)
-  VM --> V : onSuccess()
-else entrar
-  VM -> A : signInWithEmailAndPassword()
+participant "Firebase Auth\n(só Extensão D01)" as A
+database "Firestore\nusers (eur3)" as DB
+alt MVP local (sem conta)
+  U -> V : escolhe perfil e toca «Continuar sem conta»
+  V -> VM : startLocalMode(profile, displayName)
+  VM --> V : guarda preferências apenas no telemóvel
+  V -> V : navigate(Screen.Home)
+else Extensão D01 (criar conta mínima)
+  U -> V : nome curto, email/telemóvel, palavra-passe + consentimento D01
+  note right : nunca pede n.º SNS, NIF, morada\nnem cria conta própria para crianças (< 13 anos)
+  V -> VM : submitRegister()
+  VM -> A : createUser (ou OTP SMS em produção)
+  A --> VM : conta criada
+  VM -> DB : users/{uid}.set(displayName, profileType, consentD01At)
+  VM --> V : onSuccess() -> navigate(Screen.Home)
+else Extensão D01 (entrar)
+  U -> V : credenciais (com botão «Mostrar») ou biometria/PIN local
+  V -> VM : submitLogin()
+  VM -> A : signIn()
   alt sucesso
-    A --> VM : sessão iniciada
-    VM --> V : onSuccess()
+    A --> VM : sessão persistente iniciada
+    VM --> V : onSuccess() -> navigate(Screen.Home)
   else falha
-    VM --> V : «Email ou palavra-passe errados.»
+    VM --> V : «Verifique os dados e tente novamente.»
   end
 end
-V -> V : navigate(Screen.Home)
 @enduml
 
 @startuml seq-02-inicio
@@ -268,32 +269,35 @@ note over V, T : a app não faz triagem\nnem confirma que a chamada foi atendida
 
 @startuml seq-10-cuidador
 !include estilo.iuml
-title Ecrã «Apoiar quem cuida» (CaregiverView) · convite, aceitação e fim da partilha
+title Ecrã «Ligar um cuidador / Permissões» (CaregiverView) · QR / PIN 6 dígitos e revogação
 autonumber
 actor Utente as U
 actor Cuidador as C
 participant CaregiverView as V
 participant CaregiverViewModel as VM
-database "Firestore\ncareLinks" as DB
-U -> V : email do cuidador + permissões
-V -> VM : invite()
-VM -> DB : careLinks/{uid_email}.set(PENDENTE)
-C -> V : abre «Apoiar quem cuida»
-V -> VM : fetchLinks()
-VM -> DB : whereEqualTo(caregiverEmail, email)
-DB --> VM : convite pendente
-C -> V : «Aceitar»
-V -> VM : answerInvite(link, true)
-VM -> DB : update(status = ATIVA, caregiverId)
-C -> V : toca no nome da pessoa
-V -> V : navigate(PatientMedications/{patientId})
-note right : as regras do Firestore\nverificam ATIVA + permissão
-U -> V : «Terminar»
+database "Firestore\npairingCodes / careLinks" as DB
+U -> V : escolhe permissões e toca «Mostrar código QR / PIN»
+V -> VM : generatePairingCode(permissions)
+VM -> DB : pairingCodes/{pin6}.set(patientId, permissions, expiresAt +5 min)
+VM --> U : exibe código QR + PIN temporário de 6 dígitos
+C -> V : abre «Convidar» e lê QR (ou introduz PIN de 6 dígitos)
+V -> VM : redeemPairingCode(pin6)
+VM -> DB : valida pin6 não expirado e não usado
+alt código válido
+  VM -> DB : careLinks/{patientId_caregiverId}.set(status = ATIVA, permissions)
+  VM -> DB : marca pairingCodes/{pin6}.used = true
+  C -> V : toca na pessoa acompanhada
+  V -> V : navigate(PatientMedications/{patientId})
+  note right : as regras do Firestore\nverificam ATIVA + permissão em cada pedido
+else código expirado ou inválido
+  VM --> C : «Código expirado. Peça um novo código ao familiar.»
+end
+U -> V : «Revogar partilha familiar»
 V -> VM : askRevoke(link)
-V --> U : confirmação
-U -> V : «Terminar partilha»
+V --> U : diálogo de confirmação (controlo exclusivo do titular)
+U -> V : confirma revogação
 V -> VM : confirmRevoke()
-VM -> DB : update(status = REVOGADA)
+VM -> DB : careLinks.update(status = REVOGADA)
 @enduml
 
 @startuml seq-11-definicoes

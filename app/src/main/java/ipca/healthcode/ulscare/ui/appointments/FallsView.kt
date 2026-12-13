@@ -23,15 +23,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.CheckRow
 import ipca.healthcode.ulscare.ui.components.FormScaffold
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SectionHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -55,19 +53,12 @@ fun FallsView(
                 color = colors.ink2,
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
-            FixedTextSize {
-                GlassPill(
-                    text = "Ouvir",
-                    icon = R.drawable.ph_speaker_high_fill,
-                    onClick = {
-                        Speaker.speak(
-                            "Depois da cirurgia, cuidados nos primeiros 7 dias: mantenha o penso limpo e seco, " +
-                                "evite esforços, previna quedas em casa retirando tapetes soltos e usando calçado fechado. " +
-                                "Com febre acima de 38 graus ou sangue ativo no penso, contacte a unidade ou a Linha SNS 24."
-                        )
-                    }
-                )
-            }
+            SpeakPill(
+                speechText = "Depois da cirurgia, cuidados nos primeiros 7 dias: mantenha o penso limpo e seco, " +
+                    "evite esforços, previna quedas em casa retirando tapetes soltos e usando calçado fechado. " +
+                    "Com febre acima de 38 graus ou sangue ativo no penso, contacte a unidade ou a Linha SNS 24.",
+                compact = true,
+            )
         }
         Spacer(Modifier.height(14.dp))
 

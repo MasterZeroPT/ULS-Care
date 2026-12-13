@@ -15,16 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.CheckRow
 import ipca.healthcode.ulscare.ui.components.FormScaffold
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.SectionHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.TrafficLightCard
 import ipca.healthcode.ulscare.ui.components.TrafficLightItem
 import ipca.healthcode.ulscare.ui.components.UlsCard
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -47,20 +45,13 @@ fun SurgeryView(
                 color = colors.ink2,
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
-            FixedTextSize {
-                GlassPill(
-                    text = "Ouvir",
-                    icon = R.drawable.ph_speaker_high_fill,
-                    onClick = {
-                        Speaker.speak(
-                            "Cirurgia segura, ${uiState.doneCount} de 4 preparações feitas: " +
-                                "Jejum de 6 horas, banho antissético, acompanhante adulto, sem joias nem metais. " +
-                                "Depois da cirurgia: se tiver febre entre 37,5 e 37,9 ou mancha no penso ligue SNS 24; " +
-                                "acima de 38 graus, sangue ativo, dor forte ou falta de ar vá à urgência."
-                        )
-                    }
-                )
-            }
+            SpeakPill(
+                speechText = "Cirurgia segura, ${uiState.doneCount} de 4 preparações feitas: " +
+                    "Jejum de 6 horas, banho antissético, acompanhante adulto, sem joias nem metais. " +
+                    "Depois da cirurgia: se tiver febre entre 37,5 e 37,9 ou mancha no penso ligue SNS 24; " +
+                    "acima de 38 graus, sangue ativo, dor forte ou falta de ar vá à urgência.",
+                compact = true,
+            )
         }
 
         SectionHeader("Antes da cirurgia · ${uiState.doneCount} de 4")

@@ -51,6 +51,7 @@ data class TodayViewState(
     val hasAnyMedication : Boolean = false,
     val activeRegularMeds : List<Medication> = emptyList(),
     val monthIntakesByDate : Map<String, List<Intake>> = emptyMap(),
+    val isLoading : Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -122,6 +123,7 @@ class TodayViewModel @Inject constructor(
                     hasAnyMedication = allMeds.isNotEmpty(),
                     activeRegularMeds = activeRegular,
                     monthIntakesByDate = recentIntakes.groupBy { it.date },
+                    isLoading = false,
                 )
             }
         }.launchIn(viewModelScope)

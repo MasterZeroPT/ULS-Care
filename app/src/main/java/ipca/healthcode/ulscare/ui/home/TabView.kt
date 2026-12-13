@@ -16,7 +16,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.greeting
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
@@ -26,6 +25,7 @@ import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.LargeTitle
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
@@ -71,10 +71,8 @@ fun TabView(
                         .padding(top = 0.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GlassPill(
-                        text = "Ouvir",
-                        icon = R.drawable.ph_speaker_high_fill,
-                        onClick = { Speaker.speak("${content.title} ${content.emptyTitle}. ${content.emptyText}") }
+                    SpeakPill(
+                        speechText = "${content.title} ${content.emptyTitle}. ${content.emptyText}",
                     )
                     GlassPill(
                         text = "Letra maior",

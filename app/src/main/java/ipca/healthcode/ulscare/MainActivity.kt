@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -70,11 +74,15 @@ import ipca.healthcode.ulscare.ui.boxes.BoxesView
 import ipca.healthcode.ulscare.ui.boxes.DuplicateMedicationView
 import ipca.healthcode.ulscare.ui.boxes.MedicationDetailView
 import ipca.healthcode.ulscare.ui.boxes.StockView
+import ipca.healthcode.ulscare.ui.components.AskContext
+import ipca.healthcode.ulscare.ui.components.BoundsRef
 import ipca.healthcode.ulscare.ui.components.Dock
 import ipca.healthcode.ulscare.ui.components.DockCollapseState
 import ipca.healthcode.ulscare.ui.components.LocalDockCollapseState
+import ipca.healthcode.ulscare.ui.components.LocalGlassLiveBlur
 import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
+import ipca.healthcode.ulscare.ui.components.askHintsFor
 import ipca.healthcode.ulscare.ui.guides.GuideDetailView
 import ipca.healthcode.ulscare.ui.guides.GuidesView
 import ipca.healthcode.ulscare.ui.home.TabView
@@ -147,14 +155,35 @@ fun ULSCareApp(
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    val backStackLifecycleState = backStackEntry?.lifecycle?.currentStateAsState()?.value
+    val isSettled = backStackLifecycleState == Lifecycle.State.RESUMED
     val route = backStackEntry?.destination?.route
     val currentTab = Tab.fromRoute(route)
     val isBaseScreen = currentTab != null && currentTab in settings.profile.tabs
+    val showDock = isBaseScreen || route == Screen.Stock.route
     var plusOpen by rememberSaveable { mutableStateOf(false) }
+    val plusBoundsRef = remember { BoundsRef() }
     val context = LocalContext.current
     val hazeState = rememberHazeState()
     val dockCollapseState = remember { DockCollapseState() }
-    LaunchedEffect(currentTab) { dockCollapseState.expand() }
+    LaunchedEffect(route) { dockCollapseState.expand() }
+
+    val bgBlur by animateDpAsState(
+        targetValue = if (plusOpen && Uls.metrics.glassBlur) 18.dp else 0.dp,
+        animationSpec = tween(if (Uls.metrics.reduceMotion) 0 else 200),
+        label = "plusBgBlur"
+    )
+    val askContext = when {
+        settings.profile == Profile.SENIOR -> AskContext.SENIOR
+        route == Screen.Stock.route -> AskContext.STOCK
+        currentTab == Tab.BOXES -> AskContext.BOXES
+        currentTab == Tab.APPOINTMENTS -> AskContext.APPOINTMENTS
+        currentTab == Tab.GUIDES -> AskContext.GUIDES
+        route?.startsWith("not_taken") == true || route == Screen.History.route -> AskContext.INTAKE_OR_NOT_TAKEN
+        route == Screen.Surgery.route || route == Screen.Falls.route -> AskContext.SURGERY_OR_POST_DISCHARGE
+        else -> AskContext.TODAY
+    }
+    val questionHints = remember(askContext) { askHintsFor(askContext) }
 
     // destino inicial: o primeiro arranque pede o perfil; depois abre logo no início do perfil
     val startDestination = remember {
@@ -164,8 +193,14 @@ fun ULSCareApp(
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier.fillMaxSize().background(Uls.colors.bg)) {
-        // tudo o que fica por trás do vidro da doca
-        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+        // tudo o que fica por trás do vidro da doca (com desfoque total ao abrir o menu +);
+        // hazeSource desliga durante transições ou ecrãs sem doca para manter 120fps estáveis.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (bgBlur > 0.dp) Modifier.blur(bgBlur) else Modifier)
+                .then(if (Uls.metrics.glassBlur && showDock && isSettled) Modifier.hazeSource(hazeState) else Modifier)
+        ) {
             CompositionLocalProvider(LocalDockCollapseState provides dockCollapseState) {
             NavHost(
                 navController = navController,
@@ -236,6 +271,7 @@ fun ULSCareApp(
                                 onAppointment = { navController.goToTab(Tab.APPOINTMENTS, settings.profile) },
                                 onPlaces = { navController.navigate(Screen.Places.route) },
                                 onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                                onAddMedication = { navController.navigate(Screen.AddEditMedication.createRoute()) },
                             )
                             Tab.BOXES -> if (settings.profile == Profile.ADULTO) {
                                 BoxesView(
@@ -309,6 +345,7 @@ fun ULSCareApp(
                         onSurgery = { navController.navigate(Screen.Surgery.route) },
                         onFalls = { navController.navigate(Screen.Falls.route) },
                         onSummary = { navController.navigate(Screen.Summary.route) },
+                        onQuestions = { navController.navigate(Screen.Questions.route) },
                     )
                 }
                 composable(route = Screen.History.route) {
@@ -318,6 +355,7 @@ fun ULSCareApp(
                             navController.navigate(Screen.NotTaken.createRoute(medId, date, time))
                         },
                         onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
+                        onMedicationDetail = { id -> navController.navigate(Screen.MedicationDetail.createRoute(id)) },
                     )
                 }
                 composable(
@@ -336,13 +374,19 @@ fun ULSCareApp(
                         date = args?.getString("date").orEmpty(),
                         time = args?.getString("time").orEmpty(),
                         onBack = { navController.popBackStack() },
-                        onQuestions = { navController.navigate(Screen.Questions.route) },
+                        onQuestions = {
+                            navController.popBackStack(Screen.NotTaken.route, inclusive = true)
+                            navController.navigate(Screen.Questions.route)
+                        },
                     )
                 }
                 composable(route = Screen.Stock.route) {
                     StockView(
                         onBack = { navController.popBackStack() },
                         onSummary = { navController.navigate(Screen.Summary.route) },
+                        onSearch = { navController.navigate(Screen.Search.route) },
+                        onMedicationDetail = { id -> navController.navigate(Screen.MedicationDetail.createRoute(id)) },
+                        bottomPadding = dockHeight,
                     )
                 }
                 composable(
@@ -386,7 +430,10 @@ fun ULSCareApp(
                             navController.popBackStack(Screen.Duplicate.route, inclusive = true)
                             navController.goToTab(Tab.BOXES, settings.profile)
                         },
-                        onGoQuestions = { navController.navigate(Screen.Questions.route) },
+                        onGoQuestions = {
+                            navController.popBackStack(Screen.Duplicate.route, inclusive = true)
+                            navController.navigate(Screen.Questions.route)
+                        },
                     )
                 }
                 composable(route = Screen.Questions.route) {
@@ -445,9 +492,12 @@ fun ULSCareApp(
             }
         }
 
-        CompositionLocalProvider(LocalHazeState provides hazeState) {
+        CompositionLocalProvider(
+            LocalHazeState provides hazeState,
+            LocalGlassLiveBlur provides (showDock && isSettled),
+        ) {
             AnimatedVisibility(
-                visible = isBaseScreen,
+                visible = showDock,
                 enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 400f)) { it } + fadeIn(),
                 exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180)),
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -457,17 +507,21 @@ fun ULSCareApp(
                     current = currentTab,
                     onTab = { tab -> navController.goToTab(tab, settings.profile) },
                     showQuestion = settings.profile.hasDockQuestion,
-                    questionHint = if (settings.profile == Profile.SENIOR) "Fale comigo, eu ouço" else "Pergunte sobre os seus medicamentos",
+                    questionHints = questionHints,
                     onQuestion = { Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show() },
                     showPlus = settings.profile.hasPlus,
                     showMic = settings.profile == Profile.SENIOR,
                     questionCollapsed = dockCollapseState.collapsed,
+                    isScrolling = dockCollapseState.isScrolling,
+                    plusOpen = plusOpen,
+                    onPlusBounds = { plusBoundsRef.value = it },
                     onPlus = { plusOpen = true }
                 )
             }
             PlusMenu(
-                visible = plusOpen && isBaseScreen,
+                visible = plusOpen && showDock,
                 onDismiss = { plusOpen = false },
+                plusBoundsProvider = { plusBoundsRef.value },
                 onAction = { action ->
                     plusOpen = false
                     when (action.id) {
@@ -552,22 +606,44 @@ private fun isTabSwitch(scope : AnimatedContentTransitionScope<NavBackStackEntry
             Tab.fromRoute(scope.targetState.destination.route) != null
 }
 
-// Separadores: troca suave. Outros ecrãs: o novo entra da direita e o antigo recua e escurece.
+private fun tabDirection(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : Int {
+    val from = Tab.fromRoute(scope.initialState.destination.route) ?: return 0
+    val to = Tab.fromRoute(scope.targetState.destination.route) ?: return 0
+    return (Tab.entries.indexOf(to) - Tab.entries.indexOf(from)).coerceIn(-1, 1)
+}
+
+// Separadores: troca direcional (±12 % + fade). Outros ecrãs: o novo entra da direita e o antigo recua e escurece.
 private fun enterFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : EnterTransition =
-    if (isTabSwitch(scope)) fadeIn(tween(220))
-    else slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+    if (isTabSwitch(scope)) {
+        val dir = tabDirection(scope).let { if (it == 0) 1 else it }
+        slideInHorizontally(tween(240, easing = IosEase)) { (it * 0.12f * dir).toInt() } + fadeIn(tween(200))
+    } else {
+        slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+    }
 
 private fun exitFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : ExitTransition =
-    if (isTabSwitch(scope)) fadeOut(tween(160))
-    else slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeOut(tween(PUSH_MS), targetAlpha = 0.6f)
+    if (isTabSwitch(scope)) {
+        val dir = tabDirection(scope).let { if (it == 0) 1 else it }
+        slideOutHorizontally(tween(200, easing = IosEase)) { -(it * 0.12f * dir).toInt() } + fadeOut(tween(160))
+    } else {
+        slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeOut(tween(PUSH_MS), targetAlpha = 0.6f)
+    }
 
 private fun popEnterFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : EnterTransition =
-    if (isTabSwitch(scope)) fadeIn(tween(220))
-    else slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeIn(tween(PUSH_MS), initialAlpha = 0.6f)
+    if (isTabSwitch(scope)) {
+        val dir = tabDirection(scope).let { if (it == 0) -1 else it }
+        slideInHorizontally(tween(240, easing = IosEase)) { (it * 0.12f * dir).toInt() } + fadeIn(tween(200))
+    } else {
+        slideInHorizontally(tween(PUSH_MS, easing = IosEase)) { -it / 4 } + fadeIn(tween(PUSH_MS), initialAlpha = 0.6f)
+    }
 
 private fun popExitFor(scope : AnimatedContentTransitionScope<NavBackStackEntry>) : ExitTransition =
-    if (isTabSwitch(scope)) fadeOut(tween(160))
-    else slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+    if (isTabSwitch(scope)) {
+        val dir = tabDirection(scope).let { if (it == 0) -1 else it }
+        slideOutHorizontally(tween(200, easing = IosEase)) { -(it * 0.12f * dir).toInt() } + fadeOut(tween(160))
+    } else {
+        slideOutHorizontally(tween(PUSH_MS, easing = IosEase)) { it }
+    }
 
 // Folhas (Definições): sobem de baixo.
 private val sheetEnter = slideInVertically(tween(PUSH_MS, easing = IosEase)) { it }

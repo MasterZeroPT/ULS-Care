@@ -34,13 +34,17 @@ data class HistoryDayBadge(
     val done : Int,
     val total : Int,
     val isToday : Boolean,
+    val isSelected : Boolean,
     val isFuture : Boolean,
 )
 
 data class HistoryViewState(
     val monthLabel : String = "",
+    val selectedDateKey : String = "",
+    val selectedDateTitle : String = "Tomas de hoje",
+    val isSelectedToday : Boolean = true,
     val weekDays : List<HistoryDayBadge> = emptyList(),
-    val todayDoses : List<DoseOccurrence> = emptyList(),
+    val selectedDoses : List<DoseOccurrence> = emptyList(),
     val prnMedications : List<Medication> = emptyList(),
     val activeRegularMeds : List<Medication> = emptyList(),
     val monthIntakesByDate : Map<String, List<Intake>> = emptyMap(),
@@ -55,6 +59,7 @@ class HistoryViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val refreshTrigger = MutableStateFlow(0)
+    private val selectedDateKey = MutableStateFlow<String?>(null)
     private val _uiState = MutableStateFlow(HistoryViewState())
     val uiState : StateFlow<HistoryViewState> = _uiState
 
@@ -62,32 +67,54 @@ class HistoryViewModel @Inject constructor(
         val timeFlow = combine(clock.minuteTicks(), refreshTrigger) { _, _ -> clock.nowMillis() }
         val activeDay = timeFlow.map { clock.dateKey(it) }.distinctUntilChanged()
 
-        activeDay.flatMapLatest { todayStr ->
+        combine(activeDay, selectedDateKey) { todayStr, picked ->
+            val effective = if (picked != null && picked <= todayStr) picked else todayStr
+            todayStr to effective
+        }.flatMapLatest { (todayStr, effectiveDate) ->
             val thirtyFiveDaysAgo = clock.pastDates(35).lastOrNull() ?: todayStr
             combine(
                 medicationRepository.observeAll(),
-                intakeRepository.observeDosesForDate(todayStr),
+                intakeRepository.observeDosesForDate(effectiveDate),
                 intakeRepository.observeFromDate(thirtyFiveDaysAgo),
                 timeFlow,
-            ) { allMeds, todayDoses, recentIntakes, nowMillis ->
-                val monthFormat = SimpleDateFormat("MMMM yyyy", LOCALE_PT)
-                val monthLabel = monthFormat.format(Date(nowMillis)).replaceFirstChar { it.uppercase() }
-
+            ) { allMeds, rawDoses, recentIntakes, nowMillis ->
                 val activeMeds = allMeds.filter { it.status == MedicationStatus.ATIVO }
                 val activeRegular = activeMeds.filter { !it.asNeeded }
                 val byDate = recentIntakes.groupBy { it.date }
-                val weekDays = buildCurrentWeek(nowMillis, todayStr, activeRegular, byDate)
+                val weekDays = buildCurrentWeek(nowMillis, todayStr, effectiveDate, activeRegular, byDate)
+                val isTodaySelected = effectiveDate == todayStr
+                val monthLabel = formatMonthLabel(effectiveDate, nowMillis)
+                val dateTitle = if (isTodaySelected) {
+                    "Tomas de hoje"
+                } else {
+                    "Tomas de ${formatDayHeader(effectiveDate)}"
+                }
+                val filteredDoses = rawDoses.filter { dose ->
+                    clock.dateKey(dose.medication.createdAt) <= effectiveDate || dose.intake != null
+                }
 
                 _uiState.value = HistoryViewState(
                     monthLabel = monthLabel,
+                    selectedDateKey = effectiveDate,
+                    selectedDateTitle = dateTitle,
+                    isSelectedToday = isTodaySelected,
                     weekDays = weekDays,
-                    todayDoses = todayDoses,
+                    selectedDoses = filteredDoses,
                     prnMedications = activeMeds.filter { it.asNeeded },
                     activeRegularMeds = activeRegular,
                     monthIntakesByDate = byDate,
                 )
             }
         }.launchIn(viewModelScope)
+    }
+
+    fun selectDate(dateKey : String?) {
+        val today = clock.todayDate()
+        selectedDateKey.value = when {
+            dateKey == null || dateKey == today -> null
+            dateKey > today -> return
+            else -> dateKey
+        }
     }
 
     fun refreshNow() {
@@ -136,9 +163,28 @@ class HistoryViewModel @Inject constructor(
                 expected == 0 -> 1f
                 else -> (takenCount.toFloat() / expected).coerceIn(0f, 1f)
             }
-            MonthDaySummary(dayOfMonth = day, ratio = ratio, isToday = isToday, isFuture = isFuture)
+            MonthDaySummary(
+                dayOfMonth = day,
+                dateKey = key,
+                ratio = ratio,
+                isToday = isToday,
+                isSelected = key == state.selectedDateKey,
+                isFuture = isFuture,
+            )
         }
         return leadingBlanks to days
+    }
+
+    private fun formatMonthLabel(dateKey : String, fallbackMillis : Long) : String {
+        val keyFormat = SimpleDateFormat("yyyy-MM-dd", LOCALE_PT)
+        val parsed = runCatching { keyFormat.parse(dateKey) }.getOrNull() ?: Date(fallbackMillis)
+        return SimpleDateFormat("MMMM yyyy", LOCALE_PT).format(parsed).replaceFirstChar { it.uppercase() }
+    }
+
+    private fun formatDayHeader(dateKey : String) : String {
+        val keyFormat = SimpleDateFormat("yyyy-MM-dd", LOCALE_PT)
+        val parsed = runCatching { keyFormat.parse(dateKey) }.getOrNull() ?: return dateKey
+        return SimpleDateFormat("EEE, d MMM", LOCALE_PT).format(parsed).replace(".", "").replaceFirstChar { it.uppercase() }
     }
 
     private fun expectedDosesOn(dateKey : String, activeRegular : List<Medication>) : Int =
@@ -149,6 +195,7 @@ class HistoryViewModel @Inject constructor(
     private fun buildCurrentWeek(
         nowMillis : Long,
         todayKey : String,
+        selectedKey : String,
         activeRegular : List<Medication>,
         byDate : Map<String, List<Intake>>,
     ) : List<HistoryDayBadge> {
@@ -176,6 +223,7 @@ class HistoryViewModel @Inject constructor(
                 done = done,
                 total = total,
                 isToday = key == todayKey,
+                isSelected = key == selectedKey,
                 isFuture = key > todayKey,
             )
         }

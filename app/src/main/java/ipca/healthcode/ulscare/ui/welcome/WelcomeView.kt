@@ -92,19 +92,20 @@ fun WelcomeContent(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
     ) {
-        val compact = maxHeight < 780.dp
+        val compact = maxHeight < 760.dp
+        val needsScroll = maxHeight < 660.dp || uiState.profile == Profile.CRIANCA || uiState.error != null
         val brandTop = if (compact) 2.dp else 8.dp
-        val titleGap = if (compact) 8.dp else 14.dp
-        val sectionTop = if (compact) 14.dp else 24.dp
+        val titleGap = if (compact) 6.dp else 12.dp
+        val sectionTop = if (compact) 12.dp else 20.dp
         val sectionBottom = if (compact) 8.dp else 12.dp
         val optionGap = if (compact) 7.dp else 10.dp
-        val fieldGap = if (compact) 12.dp else 20.dp
+        val fieldGap = if (compact) 10.dp else 18.dp
         val buttonGap = if (compact) 12.dp else 20.dp
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .then(if (needsScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = Uls.metrics.screenPadding)
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
@@ -168,7 +169,11 @@ fun WelcomeContent(
                 NoticeBox(it, modifier = Modifier.padding(top = 12.dp))
             }
 
-            Spacer(Modifier.height(buttonGap))
+            if (!needsScroll) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.height(buttonGap))
+            }
             PrimaryButton(
                 text = "Continuar sem conta (só neste telemóvel)",
                 onClick = onContinue

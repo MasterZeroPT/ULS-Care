@@ -223,9 +223,9 @@ fun AddEditMedicationView(
             }
         }
 
-        if (uiState.error != null) {
+        uiState.error?.let { err ->
             Spacer(Modifier.height(12.dp))
-            NoticeBox(text = uiState.error!!, isError = true)
+            NoticeBox(text = err, isError = true)
         }
 
         Spacer(Modifier.height(18.dp))

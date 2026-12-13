@@ -13,8 +13,8 @@ skinparam class {
 class User {
   +id : String
   +name : String
-  +email : String
   +profileType : ProfileType
+  +consentD01At : Long? «opcional D01»
 }
 
 class Medication {
@@ -29,6 +29,7 @@ class Medication {
   +moments : List<DayMoment>
   +times : List<String>
   +asNeeded : Boolean
+  +barcodeGtin : String «v2»
   +status : MedicationStatus
   +stockQty : Int
   +stockAlertAt : Int
@@ -78,11 +79,19 @@ class ChecklistItem {
   +checked : Boolean
 }
 
-class CareLink <<v2>> {
-  +id : String «patientId_email»
+class PairingCode <<v2>> {
+  +pin6 : String «6 dígitos»
   +patientId : String
-  +caregiverEmail : String
+  +permissions : List<CarePermission>
+  +expiresAt : Long «+5 min»
+  +used : Boolean
+}
+
+class CareLink <<v2>> {
+  +id : String «patientId_caregiverId»
+  +patientId : String
   +caregiverId : String
+  +caregiverName : String
   +permissions : List<CarePermission>
   +status : CareLinkStatus
   --
@@ -100,13 +109,17 @@ User "1" *-- "0..*" Question : Room · questions
 User "1" *-- "0..*" Appointment : Room · appointments
 User "1" *-- "0..*" ChecklistItem : Room · checklist_items
 Medication "1" <-- "0..*" Intake : Room · intakes (FK CASCADE)
+User "1" -- "0..*" PairingCode : gera QR / PIN (5 min)
+PairingCode "0..1" ..> "1" CareLink : origina ligação
 User "1 utente" -- "0..*" CareLink : patientId
 User "1 cuidador" -- "0..*" CareLink : caregiverId
 User "1" *-- "0..*" ChildReward : users/{uid}/rewards
 
 legend bottom
   <b>Enumerados:</b>  DayMoment {MANHA, ALMOCO, JANTAR, DEITAR} · MedicationStatus {ATIVO, SUSPENSO, TERMINADO} ·
-  IntakeStatus {TOMADA, NAO_TOMADA, DUVIDA} · Profile {SENIOR, ADULTO, CRIANCA, CUIDADOR}
+  IntakeStatus {TOMADA, NAO_TOMADA, DUVIDA} · CareLinkStatus {PENDENTE, ATIVA, RECUSADA, REVOGADA} ·
+  CarePermission {VER_MEDICACAO, REGISTAR_TOMAS, VER_PERGUNTAS} · Profile {SENIOR, ADULTO, CRIANCA, CUIDADOR}
   <b>Guias e dicionário local:</b> HealthGuide, GlossaryTerm e CarePlace (leitura offline na Fase 1).
+  <b>Privacidade (RGPD):</b> MVP funciona localmente sem conta (sem n.º SNS, NIF nem morada). Conta e PairingCode/CareLink (sem email) aplicam-se apenas à Extensão D01; crianças (< 13 anos) não possuem conta própria.
 endlegend
 @enduml

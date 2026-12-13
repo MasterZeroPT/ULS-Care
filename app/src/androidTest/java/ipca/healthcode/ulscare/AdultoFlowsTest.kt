@@ -39,13 +39,12 @@ class AdultoFlowsTest {
 
     private fun enterAdulto(name : String = "Ricardo") {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Adulto").performScrollTo().performClick()
+        compose.onNodeWithText("Adulto").performClick()
         compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)")
-            .performScrollTo()
             .performTextInput(name)
         Espresso.closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
         waitForText("$name!")
     }
 
@@ -72,8 +71,10 @@ class AdultoFlowsTest {
     fun adicionarCaixaDuplicadaAbreAvisoEGuardaDuvida() {
         enterAdulto()
         clickDockTab("Caixas")
-        waitForText("Adicionar caixa")
-        compose.onNodeWithText("Adicionar caixa").performScrollTo().performClick()
+        waitForText("Fotografar nova caixa")
+        compose.onNodeWithText("Fotografar nova caixa").performScrollTo().performClick()
+        waitForText("Escrever à mão")
+        compose.onNodeWithText("Escrever à mão").performScrollTo().performClick()
 
         waitForText("Nome comercial na embalagem")
         compose.onNodeWithContentDescription("Nome comercial na embalagem")
@@ -178,12 +179,13 @@ class AdultoFlowsTest {
         waitForText("Posso tomar após o jantar?")
 
         compose.onNodeWithContentDescription("Voltar").performClick()
-        waitForText("Cancelar")
-        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        waitForText("Metformina")
         clickDockTab("Guias")
         waitForText("Termos do hospital em palavras simples")
         compose.onNodeWithText("Chás, suplementos e alimentação").performScrollTo().performClick()
         waitForText("Seguros (sem problema habitual)")
         compose.onNodeWithText("Evitar sem falar com o médico").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Não percebi mesmo assim · Guardar para a consulta").performScrollTo().performClick()
+        waitForText("Guardada para a próxima consulta")
     }
 }

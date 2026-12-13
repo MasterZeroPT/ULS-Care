@@ -27,18 +27,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
-import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
 import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
+import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
-import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.Uls
-import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
 @Composable
 fun DuplicateMedicationView(
@@ -64,34 +61,24 @@ fun DuplicateMedicationView(
                     color = colors.ink2,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
-                FixedTextSize {
-                    GlassPill(
-                        text = "Ouvir",
-                        icon = R.drawable.ph_speaker_high_fill,
-                        onClick = {
-                            val ing = conflict.existing.activeIngredient.ifBlank { conflict.existing.name }
-                            Speaker.speak(
-                                "Atenção: são o mesmo medicamento, com princípio ativo $ing. " +
-                                    "Caixa habitual ${conflict.existing.name} e nova caixa ${conflict.candidate.name}. " +
-                                    "Termine primeiro a caixa antiga e nunca tome as duas ao mesmo tempo."
-                            )
-                        }
-                    )
-                }
+                val ing = conflict.existing.activeIngredient.ifBlank { conflict.existing.name }
+                SpeakPill(
+                    speechText = "Atenção: são o mesmo medicamento, com princípio ativo $ing. " +
+                        "Caixa habitual ${conflict.existing.name} e nova caixa ${conflict.candidate.name}. " +
+                        "Termine primeiro a caixa antiga e nunca tome as duas ao mesmo tempo.",
+                    compact = true,
+                )
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(UlsShapes.card)
-                .background(colors.orangeTint)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        UlsCard(
+            containerColor = colors.cardAmber,
+            contentPadding = 16.dp,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ph_warning_octagon_fill), contentDescription = null, tint = colors.orange, modifier = Modifier.size(20.dp))
                 Text("Atenção: são o mesmo medicamento", style = Uls.type.headline, color = colors.ink)
             }
+            Spacer(Modifier.height(4.dp))
             Text(
                 "A nova caixa tem embalagem ou marca diferentes, mas o princípio ativo é idêntico.",
                 style = Uls.type.sub,

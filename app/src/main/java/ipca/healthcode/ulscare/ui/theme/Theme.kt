@@ -1,6 +1,7 @@
 package ipca.healthcode.ulscare.ui.theme
 
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -9,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -30,6 +33,8 @@ data class UlsMetrics(
     val baseFontScale : Float = 1f,
     // vidro com desfoque (Android 12+). Desliga-se com «Reduzir transparências».
     val glassBlur : Boolean = true,
+    // movimento reduzido pelo sistema ou preferência visual de transparência
+    val reduceMotion : Boolean = false,
 )
 
 val LocalUlsColors = staticCompositionLocalOf { LightColors }
@@ -61,6 +66,12 @@ fun ULSCareTheme(
         Profile.CRIANCA -> base.forKids()
         else -> base
     }
+    val context = LocalContext.current
+    val sysReduceMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
     val metrics = UlsMetrics(
         profile = settings.profile,
         scale = settings.textScale,
@@ -68,6 +79,7 @@ fun ULSCareTheme(
         screenPadding = 16.dp,
         baseFontScale = LocalDensity.current.fontScale,
         glassBlur = !settings.reduceTransparency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+        reduceMotion = sysReduceMotion || settings.reduceTransparency,
     )
 
     val scheme = if (dark) {

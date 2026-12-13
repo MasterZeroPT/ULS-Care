@@ -7,13 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -32,21 +35,30 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.ui.components.Capsule
 import ipca.healthcode.ulscare.ui.components.EmptyState
-import ipca.healthcode.ulscare.ui.components.FormScaffold
+import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
+import ipca.healthcode.ulscare.ui.components.MyTopBar
 import ipca.healthcode.ulscare.ui.components.SectionHeaderWithLink
 import ipca.healthcode.ulscare.ui.components.StockDial
+import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 
@@ -54,108 +66,173 @@ import ipca.healthcode.ulscare.ui.theme.Uls
 fun StockView(
     onBack : () -> Unit,
     onSummary : () -> Unit,
+    onSearch : () -> Unit = {},
+    onMedicationDetail : (String) -> Unit = {},
+    bottomPadding : Dp = 0.dp,
 ) {
     val viewModel : StockViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
     val colors = Uls.colors
     var editing by rememberSaveable { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
 
-    FormScaffold(title = "Quanto tenho em casa", onBack = onBack) {
-        Text("Contagem feita por si", style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold), color = colors.ink2)
-        Spacer(Modifier.height(10.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .profileWash()
+            .verticalScroll(scrollState)
+    ) {
+        MyTopBar(
+            title = "",
+            onBack = onBack,
+            actions = {
+                GlassIconButton(
+                    icon = R.drawable.ph_magnifying_glass_bold,
+                    contentDescription = "Pesquisar",
+                    onClick = onSearch,
+                    size = 44.dp,
+                    iconSize = 18.dp,
+                )
+            }
+        )
+
+        Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {
+            Text(
+                "Quanto tenho em casa",
+                style = Uls.type.largeTitle,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Contagem feita por si",
+                style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.ink2
+            )
+        }
 
         if (uiState.items.isEmpty()) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             EmptyState(
                 icon = R.drawable.ph_package_fill,
                 title = "Sem caixas ativas",
-                text = "Adicione uma caixa para acompanhar os dias de medicação em casa."
+                text = "Adicione uma caixa para acompanhar os dias de medicação em casa.",
+                modifier = Modifier.padding(horizontal = Uls.metrics.screenPadding)
             )
-            return@FormScaffold
+            Spacer(Modifier.height(bottomPadding + 24.dp))
+            return
         }
 
+        Spacer(Modifier.height(4.dp))
         StockDial(days = uiState.minDays)
 
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Uls.metrics.screenPadding),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text("Dias de medicação em casa", style = Uls.type.headline, color = colors.ink)
             if (uiState.limitingName.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "A ${uiState.limitingName} é a primeira a acabar",
                     style = Uls.type.sub,
                     color = colors.ink2
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
+            val isLow = uiState.minDays <= 7
             GlassPill(
                 text = "Chega até ${uiState.untilDateLabel}",
-                icon = if (uiState.minDays <= 7) R.drawable.ph_warning_fill else R.drawable.ph_check_bold,
+                icon = if (isLow) R.drawable.ph_warning_fill else R.drawable.ph_check_bold,
+                iconTint = if (isLow) colors.orange else colors.green,
+                compact = true,
                 onClick = { editing = !editing }
             )
         }
 
-        Spacer(Modifier.height(20.dp))
-        UlsCard(shape = SquircleShape(22.dp), contentPadding = 16.dp) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Leve a lista à farmácia", style = Uls.type.headline, color = colors.ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Mostre o que precisa de comprar e não fique sem medicação.",
-                        style = Uls.type.sub,
-                        color = colors.ink2
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(Capsule)
-                            .background(colors.ink)
-                            .pressable(onClick = onSummary)
-                            .padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Ver", style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold), color = colors.surface)
+        Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {
+            Spacer(Modifier.height(22.dp))
+            UlsCard(shape = SquircleShape(22.dp), contentPadding = 16.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Leve a lista à farmácia", style = Uls.type.headline, color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Mostre o que precisa de comprar e não fique sem medicação.",
+                            style = Uls.type.sub,
+                            color = colors.ink2
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .height(31.dp)
+                                .clip(Capsule)
+                                .background(colors.ink)
+                                .pressable(onClick = onSummary, pressedScale = 0.965f)
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Ver",
+                                style = Uls.type.sub.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (colors.isDark) colors.well else colors.surface
+                            )
+                        }
                     }
+                    MedBoxArt(
+                        bandColor = uiState.items.firstOrNull()?.let { Color(it.medication.colorHex) } ?: colors.accent,
+                        strength = uiState.items.firstOrNull()?.medication?.strength.orEmpty(),
+                        width = 74.dp,
+                        height = 84.dp,
+                        modifier = Modifier
+                            .rotate(-8f)
+                            .dropShadow(
+                                shape = SquircleShape(14.dp),
+                                shadow = Shadow(
+                                    radius = 14.dp,
+                                    color = Color.Black.copy(alpha = 0.14f),
+                                    offset = DpOffset(0.dp, 8.dp),
+                                )
+                            )
+                    )
                 }
-                MedBoxArt(
-                    bandColor = uiState.items.firstOrNull()?.let { Color(it.medication.colorHex) } ?: colors.accent,
-                    strength = uiState.items.firstOrNull()?.medication?.strength.orEmpty(),
-                    width = 72.dp,
-                    height = 82.dp,
-                    modifier = Modifier.rotate(-8f)
-                )
             }
-        }
 
-        SectionHeaderWithLink(
-            title = "Caixas em casa",
-            linkLabel = if (editing) "Feito" else "Editar",
-            onLinkClick = { editing = !editing }
-        )
+            SectionHeaderWithLink(
+                title = "Caixas em casa",
+                linkLabel = if (editing) "Feito" else "Editar",
+                onLinkClick = { editing = !editing }
+            )
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            uiState.items.forEach { item ->
-                StockMedicationCard(
-                    item = item,
-                    editing = editing,
-                    onAdjust = { delta -> viewModel.adjustStock(item.medication.id, delta) }
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                uiState.items.forEach { item ->
+                    StockMedicationCard(
+                        item = item,
+                        editing = editing,
+                        onClick = if (!editing) ({ onMedicationDetail(item.medication.id) }) else null,
+                        onAdjust = { delta -> viewModel.adjustStock(item.medication.id, delta) }
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(14.dp))
-        Text(
-            "Os dias contam-se pelo que tem em casa e pela dose de cada dia.",
-            style = Uls.type.foot,
-            color = colors.ink3,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "Os dias contam-se pelo que tem em casa e pela dose de cada dia.",
+                style = Uls.type.foot,
+                color = colors.ink3,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(bottomPadding + 24.dp))
+        }
     }
 }
 
@@ -163,6 +240,7 @@ fun StockView(
 private fun StockMedicationCard(
     item : StockItemUi,
     editing : Boolean,
+    onClick : (() -> Unit)?,
     onAdjust : (Int) -> Unit,
 ) {
     val colors = Uls.colors
@@ -183,14 +261,18 @@ private fun StockMedicationCard(
         else -> "${item.daysLeft} dias"
     }
 
-    UlsCard(shape = SquircleShape(20.dp), contentPadding = 14.dp) {
+    UlsCard(onClick = onClick, shape = SquircleShape(20.dp), contentPadding = 14.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(Modifier.weight(1f)) {
-                Text(med.activeIngredient.ifBlank { med.name }, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
+                Text(
+                    med.activeIngredient.ifBlank { med.name },
+                    style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.ink
+                )
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
@@ -209,16 +291,16 @@ private fun StockMedicationCard(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier
-                                .height(34.dp)
+                                .height(31.dp)
                                 .clip(Capsule)
-                                .background(colors.fill),
+                                .background(colors.btnSecondaryBg),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 38.dp, height = 34.dp)
+                                    .size(width = 36.dp, height = 31.dp)
                                     .clip(Capsule)
-                                    .pressable(onClick = { onAdjust(-1) }),
+                                    .pressable(onClick = { onAdjust(-1) }, haptic = HapticFeedbackType.SegmentTick),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("−", style = Uls.type.headline, color = colors.ink)
@@ -230,13 +312,13 @@ private fun StockMedicationCard(
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.widthIn(min = 38.dp)
+                                modifier = Modifier.widthIn(min = 34.dp)
                             )
                             Box(
                                 modifier = Modifier
-                                    .size(width = 38.dp, height = 34.dp)
+                                    .size(width = 36.dp, height = 31.dp)
                                     .clip(Capsule)
-                                    .pressable(onClick = { onAdjust(1) }),
+                                    .pressable(onClick = { onAdjust(1) }, haptic = HapticFeedbackType.SegmentTick),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("+", style = Uls.type.headline, color = colors.ink)
@@ -244,10 +326,10 @@ private fun StockMedicationCard(
                         }
                         Box(
                             modifier = Modifier
-                                .height(34.dp)
+                                .height(31.dp)
                                 .clip(Capsule)
-                                .background(colors.fill)
-                                .pressable(onClick = { onAdjust(20) })
+                                .background(colors.btnSecondaryBg)
+                                .pressable(onClick = { onAdjust(20) }, haptic = HapticFeedbackType.Confirm)
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {

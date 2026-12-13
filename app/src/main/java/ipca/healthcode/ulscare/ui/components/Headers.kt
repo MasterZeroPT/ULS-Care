@@ -61,19 +61,27 @@ fun ScreenHeader(
         } else {
             Modifier.weight(1f)
         }
-        Column(dateMod) {
-            Text(eyebrow, style = Uls.type.foot.copy(fontWeight = FontWeight.Medium), color = colors.ink3)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(subtitle, style = Uls.type.headline, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (onDateClick != null) {
-                    Icon(
-                        painterResource(R.drawable.ph_caret_down_bold),
-                        contentDescription = "Abrir calendário do mês",
-                        tint = colors.ink2,
-                        modifier = Modifier.size(13.dp)
-                    )
+        if (eyebrow.isNotBlank() || subtitle.isNotBlank()) {
+            Column(dateMod) {
+                if (eyebrow.isNotBlank()) {
+                    Text(eyebrow, style = Uls.type.foot.copy(fontWeight = FontWeight.Medium), color = colors.ink3)
+                }
+                if (subtitle.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(subtitle, style = Uls.type.headline, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (onDateClick != null) {
+                            Icon(
+                                painterResource(R.drawable.ph_caret_down_bold),
+                                contentDescription = "Abrir calendário do mês",
+                                tint = colors.ink2,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
                 }
             }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
         Row(
             modifier = Modifier
@@ -143,7 +151,7 @@ fun MyTopBar(
     modifier : Modifier = Modifier,
     isSheet : Boolean = false,
     actions : @Composable () -> Unit = {},
-) {
+) = FixedTextSize {
     Row(
         modifier = modifier
             .fillMaxWidth()

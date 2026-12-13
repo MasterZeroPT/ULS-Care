@@ -3,7 +3,9 @@ package ipca.healthcode.ulscare.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,13 +25,22 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -39,26 +50,26 @@ import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
-// Cartão branco sem borda, sombra quase nula no claro e nenhuma no escuro.
+// Cartão com aresta de luz superior (--card-rim) e sombras multicamada (--csh / --csh-hi).
 @Composable
 fun UlsCard(
     modifier : Modifier = Modifier,
     onClick : (() -> Unit)? = null,
     contentPadding : androidx.compose.ui.unit.Dp = 20.dp,
     shape : Shape = UlsShapes.card,
+    elevated : Boolean = true,
+    hi : Boolean = false,
+    containerColor : Color? = null,
     content : @Composable ColumnScope.() -> Unit
 ) {
-    val colors = Uls.colors
     var mod = modifier
         .fillMaxWidth()
-        .shadow(
-            elevation = if (colors.isDark) 0.dp else 8.dp,
+        .cardElevation(
             shape = shape,
-            ambientColor = colors.shadow.copy(alpha = 0.08f),
-            spotColor = colors.shadow.copy(alpha = 0.10f)
+            hi = hi,
+            containerColor = containerColor,
+            elevated = elevated,
         )
-        .clip(shape)
-        .background(colors.surface)
     if (onClick != null) mod = mod.pressable(onClick = onClick, pressedScale = 0.985f)
     Column(modifier = mod.padding(contentPadding), content = content)
 }
@@ -165,11 +176,21 @@ fun ToggleRow(
     subtitle : String? = null,
     leading : (@Composable () -> Unit)? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = { next ->
+                    haptics.performHapticFeedback(
+                        if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+                    )
+                    onCheckedChange(next)
+                }
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -251,27 +272,72 @@ fun NoticeBox(
     }
 }
 
-// Ainda sem conteúdo nesta fase (os ecrãs chegam nas próximas fases).
+// Entrada em cascata discreta para os primeiros cartões de cada lista (30 ms por item).
+// Mantém alpha mínimo visível para nunca deixar cartões invisíveis durante transições.
+@Composable
+fun Modifier.staggerItem(index : Int) : Modifier {
+    val reduceMotion = Uls.metrics.reduceMotion
+    if (reduceMotion) return this
+    val shift = remember { androidx.compose.animation.core.Animatable(12f) }
+    LaunchedEffect(Unit) {
+        val delayMs = (index.coerceAtMost(5)) * 30L
+        if (delayMs > 0L) kotlinx.coroutines.delay(delayMs)
+        shift.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+        )
+    }
+    return this.graphicsLayer {
+        translationY = shift.value.dp.toPx()
+    }
+}
+
+// Estado vazio: com ilustração fantasma opcional e CTA primário para facilitar a primeira ação.
 @Composable
 fun EmptyState(
     @DrawableRes icon : Int,
     title : String,
     text : String,
     modifier : Modifier = Modifier,
+    ctaLabel : String? = null,
+    onCta : (() -> Unit)? = null,
+    showGhostBox : Boolean = false,
 ) {
     UlsCard(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(UlsShapes.small)
-                .background(Uls.colors.accentTint),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
-            Icon(painterResource(icon), contentDescription = null, tint = Uls.colors.accent, modifier = Modifier.size(24.dp))
+            Column(Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(UlsShapes.small)
+                        .background(Uls.colors.accentTint),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(icon), contentDescription = null, tint = Uls.colors.accent, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(title, style = Uls.type.headline, color = Uls.colors.ink)
+                Spacer(Modifier.height(4.dp))
+                Text(text, style = Uls.type.body, color = Uls.colors.ink2)
+            }
+            if (showGhostBox) {
+                Spacer(Modifier.width(12.dp))
+                MedBoxArt(
+                    bandColor = Uls.colors.accent.copy(alpha = 0.65f),
+                    strength = "",
+                    width = 56.dp,
+                    height = 64.dp,
+                    modifier = Modifier.alpha(0.45f).rotate(-8f)
+                )
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        Text(title, style = Uls.type.headline, color = Uls.colors.ink)
-        Spacer(Modifier.height(4.dp))
-        Text(text, style = Uls.type.body, color = Uls.colors.ink2)
+        if (ctaLabel != null && onCta != null) {
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton(text = ctaLabel, icon = R.drawable.ph_plus_bold, onClick = onCta)
+        }
     }
 }

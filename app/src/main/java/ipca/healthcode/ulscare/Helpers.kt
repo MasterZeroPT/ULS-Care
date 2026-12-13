@@ -14,6 +14,8 @@ fun Date.toShortTime() : String {
     return format.format(this)
 }
 
+fun Long.toTimeHHmm() : String = Date(this).toShortTime()
+
 fun Date.toLongDate() : String {
     val format = SimpleDateFormat("EEEE, d 'de' MMMM", LOCALE_PT)
     return format.format(this).replaceFirstChar { it.uppercase() }

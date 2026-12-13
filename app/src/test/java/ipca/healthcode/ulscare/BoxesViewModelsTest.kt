@@ -140,4 +140,20 @@ class BoxesViewModelsTest {
         assertEquals(1, medDao.getAllOnce().size)
         assertEquals("1 comprimido após o jantar", medDao.getAllOnce().single().dose)
     }
+
+    @Test
+    fun questionRepositoryNaoDuplicaDuvidaPendenteComMesmoTextoEContexto() = runTest {
+        val questionDao = FakeQuestionDao()
+        val clock = FakeClock()
+        val repo = QuestionRepository(questionDao, clock)
+
+        val first = repo.add("  Para que serve este medicamento? ", context = "Metformina 850 mg · Comprimidos")
+        val dup = repo.add("para que serve este medicamento?", context = "Metformina 850 mg · Comprimidos")
+        val otherMed = repo.add("Para que serve este medicamento?", context = "Losartan de potássio 50 mg")
+
+        assertTrue(first is ipca.healthcode.ulscare.repositories.ResultWrapper.Success)
+        assertTrue(dup is ipca.healthcode.ulscare.repositories.ResultWrapper.Success)
+        assertTrue(otherMed is ipca.healthcode.ulscare.repositories.ResultWrapper.Success)
+        assertEquals(2, questionDao.getAllOnce().size)
+    }
 }

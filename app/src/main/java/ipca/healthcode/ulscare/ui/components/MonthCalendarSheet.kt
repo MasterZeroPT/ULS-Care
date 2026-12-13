@@ -56,6 +56,8 @@ data class MonthDaySummary(
     val ratio : Float?,
     val isToday : Boolean,
     val isFuture : Boolean,
+    val dateKey : String = "",
+    val isSelected : Boolean = false,
 )
 
 // Folha do calendário mensal aberta ao tocar na data no topo ou no botão «Mês» do Registo.
@@ -66,6 +68,8 @@ fun MonthCalendarSheet(
     onMonthOffsetChange : (Int) -> Unit,
     summariesProvider : (year : Int, month : Int) -> Pair<Int, List<MonthDaySummary>>,
     onDismiss : () -> Unit,
+    onSelectDate : ((String) -> Unit)? = null,
+    onSelectToday : (() -> Unit)? = null,
 ) {
     val colors = Uls.colors
     var chipIndex by remember { mutableIntStateOf(0) }
@@ -176,7 +180,13 @@ fun MonthCalendarSheet(
                                 if (cell == null) {
                                     Spacer(Modifier.weight(1f).height(62.dp))
                                 } else {
-                                    DayCell(cell, Modifier.weight(1f))
+                                    DayCell(
+                                        day = cell,
+                                        onClick = if (onSelectDate != null && !cell.isFuture && cell.dateKey.isNotEmpty()) {
+                                            { onSelectDate(cell.dateKey) }
+                                        } else null,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }
@@ -193,6 +203,7 @@ fun MonthCalendarSheet(
                         text = "Hoje",
                         onClick = {
                             onMonthOffsetChange(0)
+                            onSelectToday?.invoke()
                             onDismiss()
                         }
                     )
@@ -209,7 +220,11 @@ fun MonthCalendarSheet(
 }
 
 @Composable
-private fun DayCell(day : MonthDaySummary, modifier : Modifier = Modifier) {
+private fun DayCell(
+    day : MonthDaySummary,
+    onClick : (() -> Unit)?,
+    modifier : Modifier = Modifier,
+) {
     val colors = Uls.colors
     val ratio = day.ratio
     val ringColor = when {
@@ -221,8 +236,17 @@ private fun DayCell(day : MonthDaySummary, modifier : Modifier = Modifier) {
         modifier = modifier
             .height(64.dp)
             .clip(Capsule)
-            .background(if (day.isToday) colors.fill2 else colors.surface)
-            .border(0.8.dp, colors.sep, Capsule)
+            .background(if (day.isSelected || day.isToday) colors.fill2 else colors.surface)
+            .border(
+                width = if (day.isSelected) 1.5.dp else 0.8.dp,
+                color = if (day.isSelected) colors.accent else colors.sep,
+                shape = Capsule
+            )
+            .then(
+                if (onClick != null) {
+                    Modifier.pressable(onClick = onClick, haptic = androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
+                } else Modifier
+            )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -244,6 +268,7 @@ private fun DayCell(day : MonthDaySummary, modifier : Modifier = Modifier) {
             text = day.dayOfMonth.toString(),
             style = Uls.type.foot.copy(fontWeight = FontWeight.SemiBold),
             color = when {
+                day.isSelected -> colors.accent
                 day.isToday -> colors.blue
                 day.isFuture -> colors.ink3
                 else -> colors.ink

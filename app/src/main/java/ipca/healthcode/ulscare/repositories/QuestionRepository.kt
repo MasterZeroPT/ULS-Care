@@ -28,11 +28,20 @@ class QuestionRepository @Inject constructor(
         if (clean.isBlank()) {
             return ResultWrapper.Error("Escreva a sua dúvida antes de guardar.")
         }
+        val cleanContext = context.trim()
         return try {
+            val existing = dao.getAllOnce().firstOrNull {
+                !it.done &&
+                    it.text.trim().equals(clean, ignoreCase = true) &&
+                    it.context.trim().equals(cleanContext, ignoreCase = true)
+            }?.toModel()
+            if (existing != null) {
+                return ResultWrapper.Success(existing)
+            }
             val question = Question(
                 id = UUID.randomUUID().toString(),
                 text = clean,
-                context = context,
+                context = cleanContext,
                 byVoice = byVoice,
                 done = false,
                 createdAt = clock.nowMillis(),

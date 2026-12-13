@@ -1,17 +1,28 @@
 package ipca.healthcode.ulscare.ui.boxes
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -49,17 +60,24 @@ import ipca.healthcode.ulscare.models.MedicationStatus
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
+import ipca.healthcode.ulscare.ui.components.GroupedList
+import ipca.healthcode.ulscare.ui.components.ListRow
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
+import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SectionHeader
 import ipca.healthcode.ulscare.ui.components.SegmentedBar
+import ipca.healthcode.ulscare.ui.components.SettingsIcon
 import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.components.glass
 import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.components.staggerItem
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
+import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
 @Composable
 fun BoxesView(
@@ -77,38 +95,48 @@ fun BoxesView(
     val colors = Uls.colors
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    var photoSheetOpen by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     TrackDockScroll(scrollState)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .profileWash()
-            .verticalScroll(scrollState)
-    ) {
-        ScreenHeader(
-            eyebrow = "Caixas",
-            subtitle = "${uiState.active.size} ativas · conferidas por si",
-            initials = settings.initials,
-            onSearch = onSearch,
-            onProfile = onProfile,
-        )
-
-        Row(
+    Box(Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Uls.metrics.screenPadding)
-                .padding(top = 28.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxSize()
+                .background(colors.bg)
+                .profileWash()
+                .verticalScroll(scrollState)
         ) {
-            Text(
-                text = "Medicamentos",
-                style = Uls.type.largeTitle,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() }
+            ScreenHeader(
+                eyebrow = "",
+                subtitle = "",
+                initials = settings.initials,
+                onSearch = onSearch,
+                onProfile = onProfile,
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Uls.metrics.screenPadding)
+                    .padding(top = 8.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Medicamentos",
+                        style = Uls.type.largeTitle,
+                        color = colors.ink,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${uiState.active.size} na lista · conferidos por si",
+                        style = Uls.type.sub,
+                        color = colors.ink2
+                    )
+                }
             Box {
                 GlassIconButton(
                     icon = R.drawable.ph_dots_three_bold,
@@ -158,23 +186,29 @@ fun BoxesView(
         }
 
         Column(Modifier.padding(horizontal = Uls.metrics.screenPadding)) {
-            if (uiState.totalCount == 0) {
+            if (uiState.isLoading) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.fillMaxWidth().height(92.dp).clip(UlsShapes.card).background(colors.fill))
+                    Box(Modifier.fillMaxWidth().height(92.dp).clip(UlsShapes.card).background(colors.fill))
+                }
+            } else if (uiState.totalCount == 0) {
                 EmptyState(
                     icon = R.drawable.ph_package_fill,
                     title = "A sua lista está vazia",
-                    text = "Medicamentos, suplementos e chás que toma. Ficam só neste telemóvel."
-                )
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton(
-                    text = "Adicionar caixa",
-                    icon = R.drawable.ph_plus_bold,
-                    onClick = onAddMedication
+                    text = "Medicamentos, suplementos e chás que toma. Ficam só neste telemóvel.",
+                    showGhostBox = true,
+                    ctaLabel = "Adicionar caixa",
+                    onCta = onAddMedication,
                 )
             } else {
                 if (uiState.active.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        uiState.active.forEach { med ->
-                            MedicationCard(med = med, onClick = { onMedicationDetail(med.id) })
+                        uiState.active.forEachIndexed { index, med ->
+                            MedicationCard(
+                                med = med,
+                                onClick = { onMedicationDetail(med.id) },
+                                modifier = Modifier.staggerItem(index)
+                            )
                         }
                     }
                 }
@@ -207,18 +241,9 @@ fun BoxesView(
                 )
                 Spacer(Modifier.height(16.dp))
                 PrimaryButton(
-                    text = "Adicionar caixa",
-                    icon = R.drawable.ph_plus_bold,
-                    onClick = onAddMedication
-                )
-                Spacer(Modifier.height(8.dp))
-                SecondaryButton(
                     text = "Fotografar nova caixa",
                     icon = R.drawable.ph_camera_fill,
-                    onClick = {
-                        Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    onClick = { photoSheetOpen = true }
                 )
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton(
@@ -231,6 +256,78 @@ fun BoxesView(
         }
 
         Spacer(Modifier.height(bottomPadding + 16.dp))
+        }
+
+        BackHandler(enabled = photoSheetOpen) { photoSheetOpen = false }
+        AnimatedVisibility(
+            visible = photoSheetOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = if (Uls.metrics.glassBlur) 0.24f else 0.56f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { photoSheetOpen = false }
+                    )
+            )
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            AnimatedVisibility(
+                visible = photoSheetOpen,
+                enter = slideInVertically { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(16.dp)
+                        .fillMaxWidth()
+                        .glass(UlsShapes.sheet, strong = true, corner = 30.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp)
+                ) {
+                    Text("Adicionar caixa", style = Uls.type.title, color = colors.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Escolha como prefere registar o medicamento neste telemóvel.",
+                        style = Uls.type.sub,
+                        color = colors.ink2
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    GroupedList {
+                        ListRow(
+                            title = "Fotografar caixa ou receita (Fase 2)",
+                            subtitle = "Leitura automática por câmara e código de barras",
+                            leading = { SettingsIcon(R.drawable.ph_camera_fill, colors.ink2) },
+                            onClick = {
+                                photoSheetOpen = false
+                                Toast.makeText(context, "A câmara e leitura chegam na Fase 2.", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                        RowDivider(startIndent = 62.dp)
+                        ListRow(
+                            title = "Escrever à mão",
+                            subtitle = "Preencher nome, dose e horários manualmente",
+                            leading = { SettingsIcon(R.drawable.ph_plus_bold, colors.accent) },
+                            onClick = {
+                                photoSheetOpen = false
+                                onAddMedication()
+                            }
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    SecondaryButton(
+                        text = "Fechar",
+                        onClick = { photoSheetOpen = false },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -238,6 +335,7 @@ fun BoxesView(
 private fun MedicationCard(
     med : Medication,
     onClick : () -> Unit,
+    modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
     val days = med.daysRemaining()
@@ -246,7 +344,8 @@ private fun MedicationCard(
     UlsCard(
         onClick = onClick,
         shape = SquircleShape(22.dp),
-        contentPadding = 16.dp
+        contentPadding = 16.dp,
+        modifier = modifier
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

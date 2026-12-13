@@ -9,6 +9,8 @@ import ipca.healthcode.ulscare.repositories.QuestionRepository
 import ipca.healthcode.ulscare.repositories.ResultWrapper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -17,10 +19,18 @@ data class GuideDetailViewState(
     val selectedGuideId : String = "metformina",
     val selectedSectionIndex : Int = 0,
     val showOfficialText : Boolean = false,
-    val savedMessage : String? = null,
+    val savedQuestionKeys : Set<Pair<String, String>> = emptySet(),
+    val errorMessage : String? = null,
 ) {
     val currentGuide : HealthGuide?
         get() = guides.find { it.id == selectedGuideId } ?: guides.firstOrNull()
+
+    val isCurrentQuestionSaved : Boolean
+        get() {
+            val guide = currentGuide ?: return false
+            val section = guide.sections.getOrNull(selectedSectionIndex) ?: return false
+            return (section.question.trim().lowercase() to guide.title.trim().lowercase()) in savedQuestionKeys
+        }
 }
 
 @HiltViewModel
@@ -35,6 +45,16 @@ class GuideDetailViewModel @Inject constructor(
     val uiState : StateFlow<GuideDetailViewState> = _uiState
     private var initialGuideIdLoaded : String? = null
 
+    init {
+        questionRepository.observeAll().onEach { questions ->
+            val pendingKeys = questions
+                .filter { !it.done }
+                .map { it.text.trim().lowercase() to it.context.trim().lowercase() }
+                .toSet()
+            _uiState.value = _uiState.value.copy(savedQuestionKeys = pendingKeys)
+        }.launchIn(viewModelScope)
+    }
+
     fun loadInitialGuide(guideId : String) {
         if (initialGuideIdLoaded == guideId) return
         initialGuideIdLoaded = guideId
@@ -43,7 +63,7 @@ class GuideDetailViewModel @Inject constructor(
             selectedGuideId = valid,
             selectedSectionIndex = 0,
             showOfficialText = false,
-            savedMessage = null,
+            errorMessage = null,
         )
     }
 
@@ -53,14 +73,14 @@ class GuideDetailViewModel @Inject constructor(
             selectedGuideId = guideId,
             selectedSectionIndex = 0,
             showOfficialText = false,
-            savedMessage = null,
+            errorMessage = null,
         )
     }
 
     fun selectSection(index : Int) {
         _uiState.value = _uiState.value.copy(
             selectedSectionIndex = index,
-            savedMessage = null,
+            errorMessage = null,
         )
     }
 
@@ -69,18 +89,22 @@ class GuideDetailViewModel @Inject constructor(
     }
 
     fun saveCurrentQuestion() {
-        val guide = _uiState.value.currentGuide ?: return
-        val section = guide.sections.getOrNull(_uiState.value.selectedSectionIndex) ?: return
+        val state = _uiState.value
+        if (state.isCurrentQuestionSaved) return
+        val guide = state.currentGuide ?: return
+        val section = guide.sections.getOrNull(state.selectedSectionIndex) ?: return
         viewModelScope.launch {
             when (val res = questionRepository.add(text = section.question, context = guide.title)) {
                 is ResultWrapper.Success -> {
+                    val key = section.question.trim().lowercase() to guide.title.trim().lowercase()
                     _uiState.value = _uiState.value.copy(
-                        savedMessage = "Dúvida guardada para a próxima consulta."
+                        savedQuestionKeys = _uiState.value.savedQuestionKeys + key,
+                        errorMessage = null,
                     )
                 }
                 is ResultWrapper.Error -> {
                     _uiState.value = _uiState.value.copy(
-                        savedMessage = res.message ?: "Não foi possível guardar a dúvida."
+                        errorMessage = res.message ?: "Não foi possível guardar a dúvida."
                     )
                 }
                 is ResultWrapper.Loading -> Unit
