@@ -1,322 +1,433 @@
 @startuml seq-01-entrar
 !include estilo.iuml
-title Ecrã «Acesso / Entrar / Criar conta» (LoginView) · MVP Local vs. Extensão D01
-autonumber
 actor Utilizador as U
-participant LoginView as V
-participant LoginViewModel as VM
-participant "Firebase Auth\n(só Extensão D01)" as A
-database "Firestore\nusers (eur3)" as DB
-alt MVP local (sem conta)
-  U -> V : escolhe perfil e toca «Continuar sem conta»
-  V -> VM : startLocalMode(profile, displayName)
-  VM --> V : guarda preferências apenas no telemóvel
-  V -> V : navigate(Screen.Home)
-else Extensão D01 (criar conta mínima)
-  U -> V : nome curto, email/telemóvel, palavra-passe + consentimento D01
-  note right : nunca pede n.º SNS, NIF, morada\nnem cria conta própria para crianças (< 13 anos)
-  V -> VM : submitRegister()
-  VM -> A : createUser (ou OTP SMS em produção)
-  A --> VM : conta criada
-  VM -> DB : users/{uid}.set(displayName, profileType, consentD01At)
-  VM --> V : onSuccess() -> navigate(Screen.Home)
-else Extensão D01 (entrar)
-  U -> V : credenciais (com botão «Mostrar») ou biometria/PIN local
-  V -> VM : submitLogin()
-  VM -> A : signIn()
-  alt sucesso
-    A --> VM : sessão persistente iniciada
-    VM --> V : onSuccess() -> navigate(Screen.Home)
-  else falha
-    VM --> V : «Verifique os dados e tente novamente.»
+participant "WelcomeView /\nLockView" as V
+participant "WelcomeViewModel /\nLockViewModel" as VM
+participant "Biometrics /\nLoginViewModel" as BL
+participant "SettingsRepository\n(DataStore)" as SET
+participant "DemoDataRepository" as DEMO
+participant "LoginRepository\n(Firebase · D01)" as LOG
+
+alt 1.º arranque sem conta (MVP local)
+  U -> V : escolhe perfil e nome curto
+  V -> VM : selectProfile(profile : Profile)\nupdateName(name : String)
+  U -> V : toca «Continuar neste telemóvel»
+  V -> VM : continueWithoutAccount(onSuccess : (Profile) -> Unit)
+  VM -> SET : finishOnboarding(profile, name)
+  VM -> DEMO : ensureAdultSeedIfNeeded(profile) : Boolean
+  VM --> V : onSuccess(profile)
+  V -> V : navController.goHome(profile)
+else Desbloqueio local (LockView · appLock == true)
+  V -> BL : Biometrics.canUseFingerprint(context) : Boolean
+  alt Impressão digital disponível
+    V -> BL : Biometrics.askFingerprint(activity, onSuccess, onUsePin)
+    BL --> VM : LockViewModel.unlock()
+    VM -> SET : clearPinFailures()
+  else PIN de 4 algarismos
+    U -> V : introduz dígitos
+    V -> VM : LockViewModel.onDigit(digit : Char)
+    VM -> SET : checkPin(pin : String) : Boolean
+    alt PIN válido
+      VM -> SET : clearPinFailures()
+      VM --> V : AppViewModel.unlock()
+    else PIN errado (5 falhas -> espera 30 s)
+      VM -> SET : recordPinFailure(now : Long) : Long
+      VM --> V : mostra erro / temporizador
+    end
   end
+else Conta opcional Extensão D01 (LoginView / RegisterView)
+  U -> BL : LoginViewModel.login(onSuccess) ou\nRegisterViewModel.register(onSuccess)
+  BL -> LOG : login(email, password) ou\nregister(name, email, password, accountType)
+  LOG --> BL : Flow<ResultWrapper<User>>
+  BL -> SET : finishOnboarding(profile, name)
+  BL --> V : navController.goHome(profile)
 end
 @enduml
 
 @startuml seq-02-inicio
 !include estilo.iuml
-title Ecrã «Início» (HomeView) · próxima toma
-autonumber
 actor Utente as U
-participant HomeView as V
-participant HomeViewModel as VM
-participant FirestoreHelpers as H
-database "Firestore\nusers/{uid}" as DB
-V -> VM : fetchToday()
-VM -> DB : medications.whereEqualTo(status, ATIVO).addSnapshotListener
-VM -> DB : intakes.where(registeredAt >= hoje).addSnapshotListener
-DB --> VM : caixas e tomas de hoje (tempo real)
-VM -> H : nextDose(caixas, tomas)
-H --> VM : NextDose (caixa + hora) ou null
-VM --> V : uiState.nextDose
-V --> U : cartão «Lembrete · 13:00 · Já tomou?»
-U -> V : «Sim, já tomei» / «Ainda não» / «Tenho uma dúvida»
-V -> VM : answer(status)
-VM -> H : registerIntake(...)
-H -> DB : intakes.add(Intake)
-opt status = DUVIDA
-  H -> DB : questions.add(Question)
+participant "TodayView /\nSeniorHomeView" as V
+participant "TodayViewModel /\nSeniorHomeViewModel" as VM
+participant "NotTakenView /\nNotTakenViewModel" as NT
+participant "IntakeRepository" as IR
+participant "QuestionRepository" as QR
+database "AppDatabase\n(Room)" as DB
+
+VM -> IR : observeDosesForDate(date : String)
+IR -> DB : medicationDao.observeAll() +\nintakeDao.observeByDate(date)
+DB --> IR : Flow<List<DoseOccurrence>>
+VM -> IR : nextDose(doses, nowMinutes) : DoseOccurrence?
+VM --> V : uiState (cartão «Próxima toma»)
+
+alt Toca «Já tomei»
+  U -> V : «Já tomei»
+  V -> VM : markTaken(dose : DoseOccurrence)
+  VM -> IR : register(medicationId, date, time,\nstatus = IntakeStatus.TOMADA)
+  IR -> DB : runInTransaction {\n  intakeDao.upsert(entity)\n  medicationDao.updateStock(id, qty - 1)\n}
+  IR --> VM : ResultWrapper.Success(intake)
+else Toca «Desfazer»
+  U -> V : «Desfazer»
+  V -> VM : undoDose(dose : DoseOccurrence)
+  VM -> IR : undo(medicationId, date, time)
+  IR -> DB : runInTransaction { intakeDao.deleteByKey(...) }
+else Toca «Adiar 20 min»
+  U -> V : «Adiar 20 min»
+  V -> VM : snooze20Min(dose : DoseOccurrence)
+  VM -> IR : snooze20Min(medicationId, date, time)\n(DataStore + ReminderSync.snooze20Min)
+else Toca «Não tomei» -> Screen.NotTaken
+  U -> NT : abre NotTakenView(medicationId, date, time)
+  NT -> NT : load(medicationId, time)
+  alt Regista motivo (ex.: «Esqueci-me»)
+    U -> NT : escolhe motivo
+    NT -> IR : register(medicationId, date, time,\nstatus = NAO_TOMADA, reason)
+    IR -> DB : intakeDao.upsert(entity)
+  else «Guardar dúvida para a consulta»
+    U -> NT : saveDoubtAndOpenQuestions(medicationId, date, time, onDone)
+    NT -> IR : register(..., status = DUVIDA, reason = "Dúvida registada")
+    NT -> QR : add(text, context, intakeId = key)
+    QR -> DB : questionDao.upsert(entity)
+  end
 end
-DB --> VM : snapshot atualizado
-VM --> V : próxima toma (ou aviso «não tome a dobrar» se NAO_TOMADA)
 @enduml
 
 @startuml seq-03-caixas
 !include estilo.iuml
-title Ecrã «As minhas caixas» (MedicationsView)
-autonumber
 actor Utente as U
-participant MedicationsView as V
-participant MedicationsViewModel as VM
-participant ReminderScheduler as R
-database "Firestore\nusers/{uid}/medications" as DB
-V -> VM : fetchMedications(patientId = null)
-VM -> DB : whereEqualTo(status, ATIVO).addSnapshotListener
-DB --> VM : lista de caixas
-VM --> V : uiState.medications
-V -> R : scheduleAll(context, caixas)
-R -> R : AlarmManager.setInexactRepeating() por hora
-V --> U : lista (nome, dose, momentos)
-alt toca numa caixa
-  U -> V : clique
-  V -> V : navigate(MedicationDetail/{uid}/{id})
-else «Lista para a consulta»
-  U -> V : clique
-  V -> VM : consultationList()
-  VM --> V : texto da lista
-  V -> V : Intent.ACTION_SEND (partilhar)
-else «Adicionar caixa»
-  V -> V : navigate(AddMedication)
+participant "AppViewModel" as APP
+participant "BoxesView /\nSeniorBoxesView" as V
+participant "BoxesViewModel /\nSeniorBoxesViewModel" as VM
+participant "StockView /\nStockViewModel" as ST
+participant "MedicationRepository" as MR
+database "MedicationDao\n(Room)" as DAO
+participant "AndroidReminderSync /\nReminderScheduler" as REM
+
+group Arranque da aplicação (agendamento local)
+  APP -> MR : getActiveOnce() : List<Medication>
+  MR -> DAO : getAllOnce()
+  APP -> REM : scheduleAll(medications : List<Medication>)
+  REM -> REM : AlarmManager.setExactAndAllowWhileIdle(...)\n(fallback setAndAllowWhileIdle)
+end
+
+VM -> MR : observeAll() : Flow<List<Medication>>
+MR -> DAO : observeAll()
+DAO --> VM : active / suspended / finished
+VM --> V : uiState (lista de caixas e dias em casa)
+
+alt Toca numa caixa
+  U -> V : seleciona caixa
+  V -> V : navigate(Screen.MedicationDetail.createRoute(id))
+else Toca «Fotografar nova caixa» ou «Adicionar caixa»
+  U -> V : escolhe modo de entrada
+  V -> V : navigate(Screen.ScanCamera.createRoute(mode))\nou Screen.AddEditMedication.createRoute()
+else Toca «Quanto tenho em casa» (StockView)
+  U -> ST : toca +1 / -1
+  ST -> MR : adjustStock(id : String, delta : Int)
+  MR -> DAO : updateStock(id, nextQty)
+  MR --> ST : ResultWrapper.Success(nextQty)
+else Toca «Mudaram a caixa? Comparar»
+  U -> V : compara embalagens
+  V -> V : navigate(Screen.Duplicate.route)
 end
 @enduml
 
 @startuml seq-04-adicionar-caixa
 !include estilo.iuml
-title Ecrã «Adicionar uma caixa» (AddMedicationView) · DataMatrix/OCR, Anonimização e Duplicação
-autonumber
 actor Utente as U
-participant AddMedicationView as V
-participant AddMedicationViewModel as VM
-participant "CameraX +\nML Kit (Local)" as ML
-participant "Filtro PII +\nInfomed/LLM" as AI
-database "Firestore" as DB
-opt fotografar embalagem ou receita
-  U -> V : «Fotografar embalagem / receita»
-  V -> ML : CameraX (mira central + auto-zoom)
-  alt Plano A: DataMatrix UE / EAN-13 lido
-    ML --> VM : código GTIN / EAN-13
-    VM -> AI : consultar Infomed (dados oficiais)
-    AI --> VM : nome, princípio ativo e dosagem exata
-  else Plano B: OCR local (receita / embalagem)
-    ML --> VM : texto bruto (foto nunca sai do telemóvel)
-    VM -> AI : filtro local PII -> texto anonimizado -> JSON estrito
-    AI --> VM : campos estruturados sugeridos
-  else falha na leitura
-    ML --> VM : erro
-    VM --> V : «escreva os dados à mão»
-  end
-  VM --> V : ecrã de revisão «Confirme se os dados estão certos»
+participant "ScanCameraView /\nScanCameraViewModel" as CAM
+participant "LocalScanAnalyzer\n(CameraX + ML Kit)" as ML
+participant "OcrExtractor /\nBarcodeParser /\nAnonymizer" as EXT
+participant "ScanReviewView /\nScanReviewViewModel" as REV
+participant "MedicationRepository\n(MedicationDao + ReminderSync)" as MR
+participant "DuplicateMedicationView /\nDuplicateWarningViewModel" as DUP
+
+alt Plano A: Código DataMatrix / EAN-13 (ScanMode.CODE)
+  U -> CAM : aponta câmara ao código 2D / EAN-13
+  CAM -> ML : scanBarcodeFromProxy(imageProxy, onDetected, onFinished)
+  ML -> EXT : BarcodeParser.parse(rawValue, isDataMatrix) : ParsedBarcode?
+  CAM -> EXT : OcrExtractor.fromBarcode(parsed, catalog : LeafletCatalogRepository)
+  EXT --> CAM : ScanDraft (PendingScanDraftStore.setDraft)
+else Plano B: OCR de caixa ou receita (ScanMode.BOX / PRESCRIPTION)
+  U -> CAM : fotografa caixa ou receita
+  CAM -> ML : recognizeTextFromProxy(imageProxy, onResult, onError)
+  CAM -> EXT : OcrExtractor.fromOcrText(rawText, mode, catalog)
+  EXT -> EXT : Anonymizer.anonymize(rawText) : AnonymizedText\n(remove SNS, NIF, nome, morada, receita)
+  EXT --> CAM : ScanDraft (PendingScanDraftStore.setDraft)
+  note over EXT : [Planeado · Fase 4] Estruturação opcional\npor MedGemma 1.5 4B só sobre texto anonimizado.
 end
-U -> V : confirma/corrige campos, momentos e horas
-U -> V : «Guardar caixa»
-V -> VM : save(onSaved)
-VM -> VM : validar nome e horas
-VM -> DB : medications.whereEqualTo(status, ATIVO).get()
-DB --> VM : caixas ativas
-alt mesmo princípio ativo
-  VM --> V : uiState.duplicateOf
-  V --> U : aviso «mesmo princípio ativo»
-  alt «Guardar dúvida para a consulta»
-    V -> VM : saveDoubt()
-    VM -> DB : questions.add(Question)
-  else «Guardar a caixa na mesma»
-    V -> VM : saveAnyway()
-    VM -> DB : medications.add(Medication)
+
+CAM -> REV : navigate(Screen.ScanReview.route)
+U -> REV : revê campos e confirma\ntoggleHumanConfirmation() [confirmedByHuman == true]
+U -> REV : toca «Confirmar e guardar»
+REV -> MR : save(medication : Medication, allowDuplicate = false)
+MR -> MR : findDuplicates(candidate, existing)\n[sameActiveIngredient(other)]
+
+alt SaveMedicationOutcome.Saved (sem duplicação)
+  MR -> MR : medicationDao.upsert(entity)\n+ reminderSync.schedule(clean)
+  MR --> REV : ResultWrapper.Success(Saved)
+  REV -> REV : navigate(Tab.BOXES)
+else SaveMedicationOutcome.DuplicateFound
+  MR --> REV : DuplicateFound(candidate, existing)
+  REV -> DUP : PendingMedicationDraftStore.setConflict(candidate, existing)\nnavigate(Screen.Duplicate.route)
+  alt «Guardar dúvida para o enfermeiro ou médico»
+    U -> DUP : saveQuestionForNurseOrDoctor(onDone)
+    DUP -> DUP : QuestionRepository.add(text, context) + draftStore.clear()
+  else «Guardar na mesma»
+    U -> DUP : saveAnyway(onSaved)
+    DUP -> MR : save(candidate, allowDuplicate = true)
   end
-else sem duplicação
-  VM -> DB : medications.add(Medication)
 end
-VM --> V : onSaved() -> popBackStack()
 @enduml
 
 @startuml seq-05-detalhe
 !include estilo.iuml
-title Ecrã «O meu medicamento» (MedicationDetailView) · Explicação Adaptada ao Perfil
-autonumber
-actor "Utente ou cuidador" as U
-participant MedicationDetailView as V
-participant MedicationDetailViewModel as VM
-participant "Speaker\n(TTS pt-PT)" as S
-database Firestore as DB
-participant "Infomed +\nServiço LLM" as IA
-V -> VM : fetchMedication(patientId, id)
-VM -> DB : medications/{id}.addSnapshotListener
-VM -> DB : intakes de hoje desta caixa
-opt quem vê é o cuidador
-  VM -> DB : careLinks/{patientId_email}.get()
-  DB --> VM : permissões
-  VM -> VM : canRegister = can(REGISTAR_TOMAS)
+actor Utente as U
+participant "MedicationDetailView" as V
+participant "MedicationDetailViewModel" as VM
+participant "MedicationRepository\n(MedicationDao + ReminderSync)" as MR
+participant "IntakeRepository\n(IntakeDao)" as IR
+participant "Speaker\n(TTS pt-PT)" as SPK
+participant "GuideDetailView\n(LessonsRepository)" as G
+
+V -> VM : load(medicationId : String)
+VM -> MR : observeById(id : String) : Flow<Medication?>
+VM -> IR : observeByMedication(medicationId : String) : Flow<List<Intake>>
+VM --> V : uiState (detalhes + últimos 15 registos)
+
+alt Toca «Ouvir» (SpeakPill)
+  U -> V : «Ouvir»
+  V -> SPK : speak(speechText : String)
+else Toca «Explicar este medicamento»
+  U -> V : «Explicar»
+  V -> G : LessonsRepository.guideIdFor(med)\nnavigate(Screen.GuideDetail.createRoute(guideId))
+  note over G : Fases 1–3: guia clínico oficial offline.\n[Planeado · Fase 4] Simplificação adaptada\npor MedGemma sobre texto oficial Infomed.
+else Gestão de estado da caixa
+  alt «Suspender»
+    U -> V : «Suspender»
+    V -> VM : suspend()
+    VM -> MR : suspendMedication(id) -> updateStatus(SUSPENSO) + reminderSync.cancel(med)
+  else «Retomar» / «Reativar medicação»
+    U -> V : «Retomar» / «Reativar»
+    V -> VM : resume()
+    VM -> MR : resumeMedication(id) -> updateStatus(ATIVO) + reminderSync.schedule(med)
+  else «Deixei de tomar»
+    U -> V : requestFinishConfirmation(true) -> confirma
+    V -> VM : finish()
+    VM -> MR : finishMedication(id) -> updateStatus(TERMINADO) + reminderSync.cancel(med)
+  end
 end
-VM --> V : caixa, tomas de hoje, canRegister
-U -> V : «Ouvir este registo»
-V -> S : speak(texto em pt-PT, offline)
-U -> V : «Já tomei» numa hora
-V -> VM : register(hora, TOMADA)
-VM -> DB : intakes.add(Intake com registeredBy)
-U -> V : «Explicar bula / Para que serve?»
-V -> VM : explain()
-VM -> IA : medicamento + perfil ativo (sem dados pessoais)
-note right : obtém Folheto Informativo oficial (Infomed)\ne simplifica para o perfil (Sénior ou Cuidador)
-IA --> VM : 3 a 4 tópicos claros em PT-PT
-VM --> V : explicação + aviso «não substitui o médico ou farmacêutico»
 @enduml
 
 @startuml seq-06-lembrete
 !include estilo.iuml
-title Notificação de lembrete (ReminderReceiver) · fora da app
-autonumber
-participant AlarmManager as AM
-participant ReminderReceiver as R
+participant "AlarmManager /\nBootReceiver" as ALM
+participant "ReminderReceiver" as REC
+participant "ReminderScheduler /\nNotificationChannels" as SCH
+participant "IntakeRepository /\nRoom DAOs" as IR
 actor Utente as U
-participant FirestoreHelpers as H
-database Firestore as DB
-AM -> R : onReceive(ACTION_REMIND)
-R -> R : verificar permissão de notificações
-R --> U : notificação «Está na hora · 13:00» (som e luz)
-alt «Já tomei»
-  U -> R : ACTION_TAKEN
-  R -> H : registerIntake(TOMADA)
-  H -> DB : intakes.add(Intake)
-  note right : sem rede o Firestore guarda\nlocalmente e sincroniza depois
-else «Adiar 20 min»
-  U -> R : ACTION_SNOOZE
-  R -> AM : set(agora + 20 min)
-else toca na notificação
-  U -> R : abrir app
-  R -> R : MainActivity -> ecrã Início
+participant "MainActivity" as ACT
+participant "CallReminderView /\nCallReminderViewModel" as CALL
+
+ALM -> REC : onReceive(context, intent[ACTION_ALARM])
+REC -> IR : medicationDao.getByIdOnce(medId)\n+ intakeDao.getByKeyOnce(medId, doseDate, time)
+opt !isSnooze (reagendamento diário)
+  REC -> SCH : nextTriggerMillis(now + 60_000L, time)\nscheduleOccurrence(context, medId, name, dose, time, triggerAt)
 end
+REC -> SCH : NotificationChannels.ensureCreated(context)
+REC --> U : NotificationManagerCompat.notify(...)\n(VISIBILITY_PRIVATE · sem nome no ecrã bloqueado)
+
+alt Ação rápida «Já tomei»
+  U -> REC : intent[ACTION_TAKE_DOSE]
+  REC -> IR : register(medId, date, time,\nstatus = TOMADA, registeredBy = "Notificação")
+else Ação rápida «Adiar 20 min»
+  U -> REC : intent[ACTION_SNOOZE_DOSE]
+  REC -> IR : snooze20Min(medId, date, time)
+  IR -> SCH : ReminderScheduler.snooze20Min(...)
+else Toca na notificação (Perfil Sénior -> Chamada Assistiva)
+  U -> ACT : abre MainActivity(EXTRA_MEDICATION_ID, EXTRA_DATE, EXTRA_TIME)
+  ACT -> ACT : captureReminderIntent(intent)
+  opt settings.profile == Profile.SENIOR && !locked
+    ACT -> CALL : navigate(Screen.CallReminder.createRoute(medId, date, time))
+    CALL -> CALL : load(medId, date, time)\n+ Speaker.speak(speechText)
+    alt «Mais tarde»
+      U -> CALL : snooze20Min(onDone)
+      CALL -> IR : snooze20Min(medId, date, time)
+    else «Atender»
+      U -> CALL : Speaker.stop() -> goToTab(Tab.SENIOR_HOME)\n(nunca marca TOMADA automaticamente)
+    end
+  end
+end
+
+note over ALM : BootReceiver.onReceive(...) reagenda todos os alarmes\nvia MedicationRepository.getActiveOnce() + ReminderScheduler.scheduleAll(...).
 @enduml
 
 @startuml seq-07-preparar-consulta
 !include estilo.iuml
-title Ecrã «Preparar a consulta» (QuestionsView)
-autonumber
 actor Utente as U
-participant QuestionsView as V
-participant QuestionsViewModel as VM
-participant "Reconhecimento\nde voz Android" as SR
-database "Firestore\nusers/{uid}/questions" as DB
-V -> VM : fetchQuestions()
-VM -> DB : orderBy(createdAt).addSnapshotListener
-DB --> VM : perguntas
-VM --> V : uiState.questions
-alt escolhe pergunta sugerida
-  U -> V : toca na sugestão
-  V -> VM : save(texto)
-else escreve
-  U -> V : escreve e «Guardar»
-  V -> VM : save()
-else grava por voz
-  U -> V : «Gravar»
-  V -> SR : RecognizerIntent (pt-PT)
-  SR --> V : texto reconhecido
-  V -> VM : save(texto, byVoice = true)
+participant "AppointmentsView /\nAppointmentEditViewModel" as APP
+participant "PrepareView /\nPrepareViewModel" as PREP
+participant "QuestionsView /\nQuestionsViewModel" as Q
+participant "SummaryView /\nSummaryViewModel" as SUM
+participant "QuestionRepository /\nAppointmentRepository /\nChecklistRepository" as REPO
+participant "SettingsRepository /\nIntent.ACTION_SEND" as EXT
+
+alt Gerir consultas (AppointmentsView / AppointmentEditView)
+  U -> APP : cria ou edita consulta
+  APP -> REPO : AppointmentRepository.save(appointment : Appointment)
+else Checklist de preparação (PrepareView)
+  U -> PREP : marca item «Levar à consulta»
+  PREP -> REPO : ChecklistRepository.setChecked(LIST_CONSULT, itemId, checked)
+else Gerir dúvidas (QuestionsView)
+  U -> Q : escreve dúvida e toca «Guardar»
+  Q -> Q : updateDraft(value) -> addQuestion()
+  Q -> REPO : QuestionRepository.add(text, context = "Registada pelo utente")
+  opt Marcar resolvida ou apagar
+    U -> Q : toggleDone(question) ou delete(id)
+    Q -> REPO : toggleDone(id, !done) / delete(id)
+  end
+else Resumo clínico de 1 página (SummaryView)
+  SUM -> REPO : observa observeActive() + observeAll()
+  opt Atualizar alergias / suplementos
+    U -> SUM : saveClinicalNotes(allergies, supplements)
+    SUM -> EXT : setAllergiesNote(allergies) + setSupplementsNote(supplements)
+  end
+  U -> SUM : «Partilhar / Guardar resumo»
+  SUM -> EXT : startActivity(Intent.createChooser(Intent(ACTION_SEND), ...))
 end
-VM -> DB : questions.add(Question)
-U -> V : «Levar à consulta»
-V -> VM : summary()
-V -> V : Intent.ACTION_SEND
 @enduml
 
 @startuml seq-08-aprender
 !include estilo.iuml
-title Ecrãs «Aprender a cuidar» e «Uma dica em 1 minuto» (LearnView, LessonView)
-autonumber
 actor Utente as U
-participant LearnView as V
-participant LearnViewModel as VM
-database "Firestore\nlessons" as DB
-participant LessonView as L
-participant Speaker as S
-V -> VM : fetchLessons()
-VM -> DB : whereEqualTo(status, PUBLICADA)
-alt há conteúdos publicados
-  DB --> VM : lições da ULSBE
-else vazio ou sem rede
-  VM -> VM : Lesson.defaults()
+participant "GuidesView /\nGuidesViewModel" as GV
+participant "LessonsRepository /\nGlossaryRepository\n(100% offline)" as LREP
+participant "GuideDetailView /\nGuideDetailViewModel" as GD
+participant "SurgeryView /\nFallsView" as CHK
+participant "ChecklistRepository /\nQuestionRepository" as REPO
+participant "Speaker\n(TTS pt-PT)" as SPK
+
+GV -> LREP : allGuides() : List<HealthGuide>\nallTerms() : List<GlossaryTerm>
+LREP --> GV : guias ULSBE e glossário em linguagem simples
+
+alt Toca num termo do glossário
+  U -> GV : seleciona termo
+  GV -> SPK : speak("${term.term}. ${term.definition}")
+else Abre guia clínico (Screen.GuideDetail)
+  U -> GD : loadInitialGuide(guideId : String)
+  GD -> LREP : getGuide(guideId) : HealthGuide?
+  U -> GD : selectSection(index) / toggleOfficialText()
+  opt «Ouvir»
+    GD -> SPK : speak("${section.plain}. ${section.tip}")
+  end
+  opt «Não percebi mesmo assim · Guardar para a consulta»
+    U -> GD : saveCurrentQuestion()
+    GD -> REPO : QuestionRepository.add(text = section.question, context = guide.title)
+  end
+else Listas de verificação (Cirurgia segura / Casa segura)
+  U -> CHK : marca item (SurgeryViewModel / FallsViewModel)
+  CHK -> REPO : ChecklistRepository.setChecked(LIST_PREOP / LIST_FALLS, itemId, checked)
 end
-VM --> V : lista de temas
-U -> V : escolhe tema (ex.: Evitar quedas)
-V -> L : navigate(Lesson/{id})
-U -> L : «Ouvir a dica»
-L -> S : speak(título + texto + lista)
-U -> L : marca itens da lista «casa segura»
 @enduml
 
 @startuml seq-09-ajuda
 !include estilo.iuml
-title Ecrã «Preciso de ajuda» (HelpView)
-autonumber
-actor Utente as U
-participant HelpView as V
-participant "Marcador do\ntelefone" as T
-U -> V : toca «112» ou «SNS 24»
-V -> T : Intent.ACTION_DIAL(tel:número)
-T --> U : número preenchido
-U -> T : confirma a chamada
-note over V, T : a app não faz triagem\nnem confirma que a chamada foi atendida
+actor "Utente (Sénior)" as U
+participant "SeniorHelpView" as V
+participant "SeniorHelpViewModel" as VM
+participant "SeniorVoiceSheet /\nSeniorVoiceRecognizer" as VOZ
+participant "QuestionRepository /\nAppointmentRepository" as REPO
+participant "Speaker\n(TTS pt-PT)" as SPK
+participant "Marcador Android\n(ACTION_DIAL)" as TEL
+
+VM -> REPO : observa questionRepository.observeAll()\n+ appointmentRepository.observeAll()
+VM --> V : uiState (dúvidas pendentes + careTeamPhone)
+
+alt Gravar dúvida por voz num toque
+  U -> V : toca «Falar agora»
+  V -> VM : clearFeedback()
+  V -> VOZ : abre SeniorVoiceSheet -> startListening()\n(RecognizerIntent.ACTION_RECOGNIZE_SPEECH · pt-PT)
+  VOZ --> V : onPartialText(text) / onFinalText(text)
+  U -> V : confirma «Guardar dúvida»
+  V -> VM : saveVoiceQuestion(text, byVoice, onSaved)
+  VM -> REPO : QuestionRepository.add(text, context, byVoice)
+  V -> SPK : speak("Dúvida guardada para a próxima consulta: $saved")
+else Ligar SNS 24 (808242424), Equipa ou Emergência (112)
+  U -> V : toca botão de chamada
+  V -> V : dialNumber(context, rawPhone) -> buildDialIntent(rawPhone)
+  V -> TEL : startActivity(Intent(ACTION_DIAL, "tel:$clean".toUri()))
+  note right of TEL : A aplicação nunca usa ACTION_CALL.\nO utente confirma sempre no marcador.
+end
 @enduml
 
 @startuml seq-10-cuidador
 !include estilo.iuml
-title Ecrã «Ligar um cuidador / Permissões» (CaregiverView) · QR / PIN 6 dígitos e revogação
-autonumber
-actor Utente as U
+actor "Utente\n(titular)" as U
 actor Cuidador as C
-participant CaregiverView as V
-participant CaregiverViewModel as VM
-database "Firestore\npairingCodes / careLinks" as DB
-U -> V : escolhe permissões e toca «Mostrar código QR / PIN»
-V -> VM : generatePairingCode(permissions)
-VM -> DB : pairingCodes/{pin6}.set(patientId, permissions, expiresAt +5 min)
-VM --> U : exibe código QR + PIN temporário de 6 dígitos
-C -> V : abre «Convidar» e lê QR (ou introduz PIN de 6 dígitos)
-V -> VM : redeemPairingCode(pin6)
-VM -> DB : valida pin6 não expirado e não usado
-alt código válido
-  VM -> DB : careLinks/{patientId_caregiverId}.set(status = ATIVA, permissions)
-  VM -> DB : marca pairingCodes/{pin6}.used = true
-  C -> V : toca na pessoa acompanhada
-  V -> V : navigate(PatientMedications/{patientId})
-  note right : as regras do Firestore\nverificam ATIVA + permissão em cada pedido
-else código expirado ou inválido
-  VM --> C : «Código expirado. Peça um novo código ao familiar.»
+participant "CaregiverView\n<<Fase 6 · D01>>" as V <<Fase 6 · D01>>
+participant "CaregiverViewModel\n<<Fase 6 · D01>>" as VM <<Fase 6 · D01>>
+participant "LoginRepository\n(FirebaseAuth · D01)" as AUTH
+database "Cloud Firestore (eur3)\npairingCodes / careLinks\n<<Fase 6 · D01>>" as FS <<Fase 6 · D01>>
+
+note across : Estado em main (Fases 0–3): Profile.CUIDADOR já tem as 4 abas (Tab.CARE_PANEL, CARE_MEDS,\nCARE_INVITE, CARE_PERMISSIONS) em TabView e conta base em LoginRepository.\nO fluxo QR/PIN e as coleções pairingCodes/careLinks pertencem à Fase 6 (Extensão D01).
+
+group Emparelhamento por QR / PIN temporário (5 min · sem correio eletrónico)
+  U -> V : escolhe permissões (VER_MEDICACAO, REGISTAR_TOMAS, VER_PERGUNTAS)
+  V -> VM : generatePairingCode(permissions : List<CarePermission>)
+  VM -> FS : pairingCodes/{pin6}.set(patientId, permissions, expiresAt = +5 min, used = false)
+  FS --> V : mostra QR + PIN de 6 algarismos
+
+  C -> V : lê QR ou introduz PIN de 6 algarismos
+  V -> VM : redeemPairingCode(pin6 : String)
+  VM -> AUTH : valida sessão autenticada (caregiverUid)
+  VM -> FS : validação atómica (expiresAt > now && used == false)\ncareLinks/{patientId}_{caregiverUid}.set(status = ATIVA, permissions)\npairingCodes/{pin6}.update(used = true)
+  FS --> V : partilha ativa -> navega Tab.CARE_MEDS
 end
-U -> V : «Revogar partilha familiar»
-V -> VM : askRevoke(link)
-V --> U : diálogo de confirmação (controlo exclusivo do titular)
-U -> V : confirma revogação
-V -> VM : confirmRevoke()
-VM -> DB : careLinks.update(status = REVOGADA)
+
+group Revogação imediata pelo titular (ou saída voluntária do cuidador)
+  U -> V : «Terminar partilha» -> confirma
+  V -> VM : revokeCareLink(linkId : String)
+  VM -> FS : careLinks/{patientId}_{caregiverUid}.update(status = REVOGADA, revokedAt)
+  FS --> V : firestore.rules bloqueia novos acessos de imediato
+end
 @enduml
 
 @startuml seq-11-definicoes
 !include estilo.iuml
-title Ecrã «Usar à minha maneira» (SettingsView) e botões A+ / Ouvir
-autonumber
 actor Utente as U
-participant MyTopBar as T
-participant MainActivity as M
-participant SettingsView as V
-participant Speaker as S
-participant "Firebase Auth" as A
-U -> T : «A+» ou interruptor «Usar letra maior»
-T -> M : toggleBigText()
-M -> M : SharedPreferences.putBoolean(bigText)
-M -> M : ULSCareTheme(bigText) -> letra x1,3
-U -> T : «Ouvir este ecrã»
-T -> S : speak(título + texto do ecrã)
-U -> V : «Terminar sessão»
-V -> A : signOut()
-V -> V : navigate(Login)
+participant "SettingsView /\nGlassPill A+" as V
+participant "SettingsViewModel /\nAppViewModel" as VM
+participant "PinSetupView /\nPinSetupViewModel" as PIN
+participant "SettingsRepository\n(DataStore)" as SET
+participant "ULSCareTheme /\nSpeaker" as UI
+participant "LoginRepository /\nDemoDataRepository" as EXT
+
+alt Acessibilidade e tema («A+», Ouvir, Transparência, Tema)
+  U -> V : ativa «A+ Letra maior» ou muda tema
+  V -> VM : setLargeText(value : Boolean) / setThemeMode(mode : ThemeMode)\n/ setReduceTransparency(value : Boolean)
+  VM -> SET : guarda preferência em DataStore<Preferences>
+  SET --> UI : AppViewModel.settings emite novo UserSettings\nULSCareTheme(settings) [textScale = profile.scale * (1.22f se A+)]
+else «Ouvir este ecrã» (SpeakPill)
+  U -> V : toca «Ouvir»
+  V -> UI : Speaker.speak(text : String)\n(MainActivity chama Speaker.stop() em ON_STOP / mudança de rota)
+else Mudar de perfil
+  U -> V : seleciona novo perfil
+  V -> VM : setProfile(profile : Profile)
+  VM -> SET : setProfile(profile)
+  VM -> EXT : DemoDataRepository.ensureAdultSeedIfNeeded(profile)
+  V -> V : navController.goHome(profile)
+else Configurar ou desligar bloqueio por PIN
+  alt Ligar / Mudar PIN (Screen.PinSetup)
+    U -> PIN : introduz e confirma PIN de 4 algarismos
+    PIN -> PIN : onDigit(digit : Char)
+    PIN -> SET : setPin(pin : String) [PinHash.create(pin) · PBKDF2]
+  else Desligar bloqueio
+    U -> V : disableLock()
+    VM -> SET : disableLock()
+  end
+else Terminar sessão D01 (permanece em modo local)
+  U -> V : «Sair da conta»
+  V -> VM : logout()
+  VM -> EXT : LoginRepository.logout() [auth.signOut()]
+  VM --> V : mantém-se na app local sem conta
+end
 @enduml

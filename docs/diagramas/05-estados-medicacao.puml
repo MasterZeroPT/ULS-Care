@@ -1,29 +1,41 @@
-@startuml
+@startuml 05-estados-medicacao
 !include estilo.iuml
-title Diagrama de Estados — Ciclo de Vida de uma Caixa (Medication)
 top to bottom direction
-skinparam nodesep 50
-skinparam ranksep 45
+skinparam nodesep 46
+skinparam ranksep 40
 
-state "Em edição" as Ed : preenchimento manual\nou campos sugeridos
-state "A ler embalagem / receita" as Le : CameraX + ML Kit local
-state "A aguardar confirmação" as Co : revisão humana obrigatória
-state "Aviso de duplicação" as Av : mesmo princípio ativo
-state "Ativo" as At : lembretes agendados
-state "Suspenso" as Su : indicação clínica
-state "Terminado" as Te : fica no histórico
+state "Em criação" as Ed : preenchimento manual\n(AddEditMedicationView)
+state "A ler embalagem / receita" as Le : CameraX + ML Kit local\n(ScanCameraView / LocalScanAnalyzer)
+state "A aguardar confirmação" as Co : revisão humana obrigatória\n(ScanReviewView)
+state "Aviso de duplicação" as Av : mesmo princípio ativo\n(DuplicateMedicationView)
+state "Ativo" as At : status = ATIVO\nlembretes e stock ativos
+state "Suspenso" as Su : status = SUSPENSO\nalarmes cancelados
+state "Terminado" as Te : status = TERMINADO\npermanece no histórico (reativável)
 
 [*] --> Ed : «Adicionar caixa»
-Ed --> Le : fotografar
+[*] --> Le : «Fotografar caixa»
+Ed --> Le : abrir câmara
+Ed --> [*] : cancelar rascunho
+
 Le --> Co : leitura concluída
 Le --> Ed : falha [escrever à mão]
-Co --> Ed : confirmar / corrigir
+Co --> Le : «Tentar novamente»
+Co --> Ed : «Escrever à mão» [lowConfidence]
+Co --> Av : guardar [confirmedByHuman && duplicado]
+Co --> At : guardar [confirmedByHuman && sem duplicação]
+Co --> [*] : cancelar
+
 Ed --> Av : guardar [duplicado]
 Ed --> At : guardar [sem duplicação]
-Av --> At : «Guardar na mesma»
-Av --> [*] : «Guardar dúvida»
-At --> Su : suspender
-Su --> At : retomar
-At --> Te : «Deixei de tomar»
-Te --> [*]
+Av --> At : «Guardar na mesma»\n/ save(allowDuplicate = true)
+Av --> [*] : «Guardar dúvida» / QuestionRepository.add()\nou «Cancelar»
+
+At --> At : editar posologia ou stock\n(AddEditMedicationView / StockView)
+At --> Su : suspender / suspendMedication(id)
+Su --> Su : editar / ajustar stock
+Su --> At : retomar / resumeMedication(id)
+Su --> Te : «Deixei de tomar» [confirmação]\n/ finishMedication(id)
+At --> Te : «Deixei de tomar» [confirmação]\n/ finishMedication(id)
+Te --> At : «Reativar medicação»\n/ resumeMedication(id)
+Te --> Te : editar dados
 @enduml

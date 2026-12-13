@@ -1,125 +1,234 @@
-@startuml
+@startuml 02-modelo-classes
 !include estilo.iuml
-title Modelo de Classes de Domínio — Room local e coleções futuras
 top to bottom direction
-skinparam nodesep 40
-skinparam ranksep 50
-skinparam class {
-  BackgroundColor<<v2>> #FDF6E7
-  BorderColor<<v2>> #B5893D
-  HeaderBackgroundColor<<v2>> #F6E6C2
+skinparam nodesep 34
+skinparam ranksep 38
+skinparam classAttributeIconSize 0
+
+package "Persistência Local · DataStore e Room (Fases 0–3 · Implementado)" #F5F9F8 {
+
+  class UserSettings {
+    +onboardingDone : Boolean = false
+    +profile : Profile = ADULTO
+    +name : String = ""
+    +themeMode : ThemeMode = SISTEMA
+    +largeText : Boolean = false
+    +readAloud : Boolean = true
+    +reduceTransparency : Boolean = false
+    +appLock : Boolean = false
+    --
+    +initials : String
+    +textScale : Float
+  }
+
+  enum Profile {
+    SENIOR
+    ADULTO
+    CUIDADOR
+    CRIANCA
+    --
+    +label : String
+    +scale : Float
+    +tabs : List<Tab>
+    +homeRoute : String
+    +fromName(name : String?) : Profile?
+  }
+
+  class Medication {
+    +id : String
+    +name : String
+    +activeIngredient : String
+    +strength : String = ""
+    +purpose : String = ""
+    +form : String = ""
+    +dose : String
+    +instructions : String = ""
+    +moments : List<DayMoment>
+    +times : List<String>
+    +asNeeded : Boolean = false
+    +status : MedicationStatus = ATIVO
+    +stockQty : Int = 0
+    +stockAlertAt : Int = 7
+    +colorHex : Long
+    +photoText : String = ""
+    +barcodeGtin : String? = null
+    +source : String = "Registo manual"
+    +createdAt : Long = 0L
+    --
+    +unitsPerDay : Int
+    +daysRemaining() : Int?
+    +sameActiveIngredient(other : Medication) : Boolean
+    +normalizeIngredient(raw : String) : String
+  }
+
+  class Intake {
+    +id : String
+    +medicationId : String
+    +date : String
+    +time : String
+    +status : IntakeStatus
+    +reason : String = ""
+    +registeredBy : String = "Utente"
+    +registeredAt : Long = 0L
+    --
+    +key(medicationId : String, date : String, time : String) : String
+  }
+
+  class DoseOccurrence {
+    +medication : Medication
+    +date : String
+    +time : String
+    +intake : Intake? = null
+    +snoozedUntilMillis : Long? = null
+  }
+
+  class Question {
+    +id : String
+    +text : String
+    +context : String = ""
+    +byVoice : Boolean = false
+    +done : Boolean = false
+    +createdAt : Long = 0L
+    +intakeId : String? = null
+  }
+
+  class Appointment {
+    +id : String
+    +title : String
+    +dateText : String
+    +timeText : String
+    +place : String
+    +contact : String = ""
+    +notes : String = ""
+    +createdAt : Long = 0L
+  }
+
+  class ChecklistItem {
+    +listId : String
+    +itemId : String
+    +checked : Boolean
+    --
+    +LIST_CONSULT : String
+    +LIST_PREOP : String
+    +LIST_FALLS : String
+  }
+
+  class ChildReward <<Fase 5>> {
+    +id : String
+    +missionId : String
+    +toyName : String
+    +unlockedAt : Long?
+  }
 }
 
-class User {
-  +id : String
-  +name : String
-  +profileType : ProfileType
-  +consentD01At : Long? «opcional D01»
+package "Captura Local (Fase 2) e Conteúdos Estáticos Offline" #FAFCFB {
+
+  class ScanDraft {
+    +origin : ScanOrigin
+    +mode : ScanMode
+    +name : String
+    +activeIngredient : String
+    +strength : String
+    +dose : String
+    +times : List<String>
+    +barcodeGtin : String?
+    +expiryDate : String?
+    +batchNumber : String?
+    +rawAnonymizedText : String
+    +removedPersonalData : List<String>
+    +catalogMatched : Boolean
+    +lowConfidence : Boolean
+  }
+
+  class ParsedBarcode {
+    +kind : BarcodeKind
+    +gtin14 : String?
+    +rawCode : String
+    +expiryFormatted : String?
+    +batchNumber : String?
+    +nationalCode : String?
+  }
+
+  class AnonymizedText {
+    +text : String
+    +removed : List<String>
+  }
+
+  class LocalLeaflet {
+    +id : String
+    +name : String
+    +activeIngredient : String
+    +strength : String
+    +gtin : String
+    +purpose : String
+    +howToTake : String
+    +missedDose : String
+    +warnings : String
+    +source : String
+  }
+
+  class HealthGuide {
+    +id : String
+    +title : String
+    +subtitle : String
+    +sections : List<GuideSection>
+  }
 }
 
-class Medication {
-  +id : String
-  +name : String
-  +activeIngredient : String
-  +strength : String
-  +purpose : String
-  +form : String
-  +dose : String
-  +instructions : String
-  +moments : List<DayMoment>
-  +times : List<String>
-  +asNeeded : Boolean
-  +barcodeGtin : String «v2»
-  +status : MedicationStatus
-  +stockQty : Int
-  +stockAlertAt : Int
-  +colorHex : Long
-  +source : String
-  +createdAt : Long
-  --
-  +sameActiveIngredient(other) : Boolean
-  +daysRemaining() : Int?
+package "Extensão Opcional D01 · Cloud Firestore (Conta Base F0 / Partilha Fase 6)" #FBF8F0 {
+
+  class User {
+    +id : String? = null
+    +name : String? = null
+    +accountType : String? = "UTENTE"
+    +consentVersion : Int? = null
+    +consentAt : Timestamp? = null
+  }
+
+  class PairingCode <<Fase 6 · D01>> {
+    +pin6 : String
+    +patientId : String
+    +permissions : List<CarePermission>
+    +createdAt : Long
+    +expiresAt : Long
+    +used : Boolean
+  }
+
+  class CareLink <<Fase 6 · D01>> {
+    +id : String
+    +patientId : String
+    +caregiverId : String
+    +status : CareLinkStatus
+    +permissions : List<CarePermission>
+    +createdAt : Long
+    +revokedAt : Long?
+    --
+    +can(permission : CarePermission) : Boolean
+  }
 }
 
-class Intake {
-  +id : String
-  +medicationId : String
-  +date : String
-  +time : String
-  +status : IntakeStatus
-  +reason : String
-  +registeredBy : String
-  +registeredAt : Long
-}
+UserSettings --> Profile : profile
+Medication "1" *-- "0..*" Intake : FK CASCADE\nmedicationId
+DoseOccurrence --> Medication : medication
+DoseOccurrence --> "0..1" Intake : intake
+Question ..> "0..1" Intake : intakeId
+ScanDraft ..> Medication : confirma em\nScanReviewView
+ParsedBarcode ..> ScanDraft : OcrExtractor.fromBarcode()
+AnonymizedText ..> ScanDraft : OcrExtractor.fromOcrText()
+LocalLeaflet ..> ScanDraft : cruza GTIN/texto
 
-class Question {
-  +id : String
-  +text : String
-  +context : String
-  +intakeId : String?
-  +byVoice : Boolean
-  +done : Boolean
-  +createdAt : Long
-}
+User "1" -- "0..*" PairingCode : gera (5 min)
+PairingCode "1" ..> "0..1" CareLink : ativa
+User "1" -- "0..*" CareLink : titular (patientId)
+User "1" -- "0..*" CareLink : cuidador (caregiverId)
 
-class Appointment {
-  +id : String
-  +title : String
-  +dateText : String
-  +timeText : String
-  +place : String
-  +contact : String
-  +notes : String
-  +createdAt : Long
-}
-
-class ChecklistItem {
-  +listId : String
-  +itemId : String
-  +checked : Boolean
-}
-
-class PairingCode <<v2>> {
-  +pin6 : String «6 dígitos»
-  +patientId : String
-  +permissions : List<CarePermission>
-  +expiresAt : Long «+5 min»
-  +used : Boolean
-}
-
-class CareLink <<v2>> {
-  +id : String «patientId_caregiverId»
-  +patientId : String
-  +caregiverId : String
-  +caregiverName : String
-  +permissions : List<CarePermission>
-  +status : CareLinkStatus
-  --
-  +can(permission) : Boolean
-}
-
-class ChildReward <<v2>> {
-  +id : String
-  +toyName : String
-  +unlockedAt : Long
-}
-
-User "1" *-- "0..*" Medication : Room · medications
-User "1" *-- "0..*" Question : Room · questions
-User "1" *-- "0..*" Appointment : Room · appointments
-User "1" *-- "0..*" ChecklistItem : Room · checklist_items
-Medication "1" <-- "0..*" Intake : Room · intakes (FK CASCADE)
-User "1" -- "0..*" PairingCode : gera QR / PIN (5 min)
-PairingCode "0..1" ..> "1" CareLink : origina ligação
-User "1 utente" -- "0..*" CareLink : patientId
-User "1 cuidador" -- "0..*" CareLink : caregiverId
-User "1" *-- "0..*" ChildReward : users/{uid}/rewards
-
-legend bottom
-  <b>Enumerados:</b>  DayMoment {MANHA, ALMOCO, JANTAR, DEITAR} · MedicationStatus {ATIVO, SUSPENSO, TERMINADO} ·
-  IntakeStatus {TOMADA, NAO_TOMADA, DUVIDA} · CareLinkStatus {PENDENTE, ATIVA, RECUSADA, REVOGADA} ·
-  CarePermission {VER_MEDICACAO, REGISTAR_TOMAS, VER_PERGUNTAS} · Profile {SENIOR, ADULTO, CRIANCA, CUIDADOR}
-  <b>Guias e dicionário local:</b> HealthGuide, GlossaryTerm e CarePlace (leitura offline na Fase 1).
-  <b>Privacidade (RGPD):</b> MVP funciona localmente sem conta (sem n.º SNS, NIF nem morada). Conta e PairingCode/CareLink (sem email) aplicam-se apenas à Extensão D01; crianças (< 13 anos) não possuem conta própria.
-endlegend
+legend bottom left
+  <b>Tabelas Room (AppDatabase v1):</b> medications, intakes, questions, appointments, checklist_items (sem coluna userId).
+  <b>DataStore local:</b> UserSettings (perfil, nome curto, tema, letra, PIN PBKDF2, snoozes, notas clínicas).
+  <b>Enumerados reais:</b> DayMoment (MANHA, ALMOCO, JANTAR, DEITAR) · MedicationStatus (ATIVO, SUSPENSO, TERMINADO) ·
+  IntakeStatus (TOMADA, NAO_TOMADA, DUVIDA) · ThemeMode (SISTEMA, CLARO, ESCURO) · AccountType (UTENTE, CUIDADOR) ·
+  ScanMode (CODE, BOX, PRESCRIPTION) · BarcodeKind (GS1_DATAMATRIX, EAN_13, OTHER).
+  <b>Outros modelos estáticos offline:</b> GuideSection, GlossaryTerm, CarePlace.
+  <b>Privacidade (Lei n.º 58/2019, art. 16.º):</b> ChildReward (Fase 5) é estritamente local; menores de 13 anos não criam conta User.
+end legend
 @enduml

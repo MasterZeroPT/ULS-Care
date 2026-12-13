@@ -1,14 +1,16 @@
-' Estilo institucional ULS-Care (HealthCode · IPCA)
+' Estilo institucional ULS-Care (HealthCode · UPCA)
 ' Motor Graphviz (sem smetana) para disposicao limpa e sem sobreposicoes
-skinparam dpi 180
+set namespaceSeparator none
+skinparam dpi 240
 skinparam defaultFontName "Segoe UI", Arial, Helvetica, sans-serif
 skinparam defaultFontSize 12
+skinparam maxMessageSize 175
 skinparam shadowing false
 skinparam roundCorner 8
 skinparam backgroundColor #FFFFFF
 skinparam padding 4
-skinparam nodesep 38
-skinparam ranksep 46
+skinparam nodesep 36
+skinparam ranksep 44
 
 skinparam ArrowColor #104C4E
 skinparam ArrowThickness 1.2
@@ -26,14 +28,31 @@ skinparam ClassHeaderBackgroundColor #E1EEEC
 skinparam ClassFontColor #102F31
 skinparam ClassAttributeFontColor #1B3F42
 
+' Estereotipos de maturidade (Fases 4-6 / planeado)
+skinparam ClassBackgroundColor<<Fase 4>> #FDF6E7
+skinparam ClassBorderColor<<Fase 4>> #B5893D
+skinparam ClassHeaderBackgroundColor<<Fase 4>> #F5E6C8
+skinparam ClassBackgroundColor<<Fase 5>> #FDF6E7
+skinparam ClassBorderColor<<Fase 5>> #B5893D
+skinparam ClassHeaderBackgroundColor<<Fase 5>> #F5E6C8
+skinparam ClassBackgroundColor<<Fase 6 · D01>> #FDF6E7
+skinparam ClassBorderColor<<Fase 6 · D01>> #B5893D
+skinparam ClassHeaderBackgroundColor<<Fase 6 · D01>> #F5E6C8
+
 skinparam StateBackgroundColor #F5F9F8
 skinparam StateBorderColor #104C4E
 skinparam StateFontColor #102F31
 skinparam StateAttributeFontColor #38585B
+skinparam StateBackgroundColor<<Fase 6 · D01>> #FDF6E7
+skinparam StateBorderColor<<Fase 6 · D01>> #B5893D
 
 skinparam UsecaseBackgroundColor #F5F9F8
 skinparam UsecaseBorderColor #104C4E
 skinparam UsecaseFontColor #102F31
+skinparam UsecaseBackgroundColor<<Fase 4>> #FDF6E7
+skinparam UsecaseBorderColor<<Fase 4>> #B5893D
+skinparam UsecaseBackgroundColor<<Fase 6 · D01>> #FDF6E7
+skinparam UsecaseBorderColor<<Fase 6 · D01>> #B5893D
 skinparam ActorBorderColor #104C4E
 skinparam ActorBackgroundColor #E1EEEC
 skinparam ActorFontColor #102F31
@@ -54,6 +73,8 @@ skinparam NoteFontColor #4A3B22
 skinparam ParticipantBackgroundColor #F5F9F8
 skinparam ParticipantBorderColor #104C4E
 skinparam ParticipantFontColor #102F31
+skinparam ParticipantBackgroundColor<<Fase 6 · D01>> #FDF6E7
+skinparam ParticipantBorderColor<<Fase 6 · D01>> #B5893D
 skinparam SequenceLifeLineBorderColor #8FA9A5
 skinparam SequenceGroupBorderColor #5C7C79
 skinparam SequenceGroupHeaderFontColor #0D3B3D
@@ -63,5 +84,7 @@ skinparam SequenceBoxBorderColor #8FA9A5
 skinparam DatabaseBackgroundColor #E1EEEC
 skinparam DatabaseBorderColor #104C4E
 skinparam DatabaseFontColor #102F31
+skinparam DatabaseBackgroundColor<<Fase 6 · D01>> #FDF6E7
+skinparam DatabaseBorderColor<<Fase 6 · D01>> #B5893D
 
 hide circle

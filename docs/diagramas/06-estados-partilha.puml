@@ -1,28 +1,35 @@
 @startuml 06-estados-partilha
 !include estilo.iuml
-title Diagrama de Estados: Autorização de Acompanhamento (CareLink)
-left to right direction
-skinparam nodesep 45
-skinparam ranksep 70
+top to bottom direction
+skinparam nodesep 42
+skinparam ranksep 38
 
-state "Código QR / PIN ativo" as Q : PAIRING (5 min)\nQR ou PIN de 6 dígitos
-state "Pendente" as P : PENDENTE\naguarda confirmação
-state "Ativa" as A : ATIVA\nacesso conforme permissões
-state "Recusada / Expirada" as R : RECUSADA / EXPIRADA
-state "Terminada" as T : REVOGADA\nacessos bloqueados
+state "Código QR / PIN ativo" as Q <<Fase 6 · D01>> : PAIRING (validade 5 min)\nQR ou PIN de 6 algarismos · uso único
+state "A aguardar confirmação" as P <<Fase 6 · D01>> : PENDENTE\ncuidador valida permissões propostas
+state "Ativa" as A <<Fase 6 · D01>> : ATIVA\nacesso validado no servidor\nconforme permissões
+state "Expirada" as E <<Fase 6 · D01>> : EXPIRADA\n(5 min sem utilização)
+state "Recusada" as R <<Fase 6 · D01>> : RECUSADA\n(cuidador recusa convite)
+state "Revogada" as T <<Fase 6 · D01>> : REVOGADA\nacessos bloqueados de imediato
 
-[*] --> Q : utente gera QR / PIN\n+ escolhe permissões
-Q --> R : expira (5 min)
+[*] --> Q : utente gera QR / PIN\ne escolhe permissões
+Q --> E : expira (5 min)
+Q --> [*] : utente cancela antes de usar
 Q --> P : cuidador lê QR\nou introduz PIN
-P --> A : ligação confirmada
-P --> R : recusa
-A --> T : utente termina\n[confirmação]
+P --> A : cuidador confirma ligação\n[código válido e não usado]
+P --> R : cuidador recusa
+P --> E : código expira antes de confirmar
+A --> A : utente altera permissões
+A --> T : utente termina [confirmação]\nou cuidador sai da partilha
+E --> [*]
 R --> [*]
 T --> [*]
 
-note bottom of Q
-  Sem troca manual de emails.
-  Depois de EXPIRADA, RECUSADA ou REVOGADA,
-  o utente gera novo QR / PIN temporário.
+note right of Q
+  Extensão opcional D01 (Planeado · Fase 6).
+  Sem troca manual de correio eletrónico.
+  Em produção, o resgate exige validação
+  atómica e limite de tentativas no servidor.
+  Após EXPIRADA, RECUSADA ou REVOGADA,
+  é necessário gerar um novo código.
 end note
 @enduml

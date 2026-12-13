@@ -1,77 +1,401 @@
-@startuml
+@startuml 03-classes-app
 !include estilo.iuml
-set separator none
-title Organização do código — MVVM + Repositórios Hilt + Room (PDM2627)
 top to bottom direction
-skinparam nodesep 35
-skinparam ranksep 55
-skinparam linetype polyline
+skinparam nodesep 28
+skinparam ranksep 34
+skinparam classAttributeIconSize 0
 
-class MainActivity {
-  NavHost + Doca + LockView
-}
-abstract class Screen <<sealed>>
+package "Arranque, Navegação e DI (pacote raiz)" as P_APP {
+  class MainActivity {
+    +onCreate(savedInstanceState : Bundle?)
+    +onNewIntent(intent : Intent)
+    -captureReminderIntent(intent : Intent?)
+  }
 
-package "Vistas (Composable)" {
-  class TodayView
-  class BoxesView
-  class AppointmentsView
-  class GuidesView
-}
+  class AppViewModel {
+    +AppViewModel(settingsRepository,\n  demoDataRepository, medicationRepository,\n  intakeRepository, questionRepository,\n  clock : AppClock, reminderSync : ReminderSync)
+    +settings : StateFlow<UserSettings?>
+    +locked : StateFlow<Boolean?>
+    +setLargeText(value : Boolean)
+    +saveSeniorVoiceQuestion(text : String, byVoice : Boolean)
+    +readNextDoseSummary(onReady : (String) -> Unit)
+    +unlock() / onLeaveApp() / onReturnToApp()
+  }
 
-package "ViewModels (@HiltViewModel · StateFlow)" {
-  class TodayViewModel
-  class BoxesViewModel
-  class AddEditMedicationViewModel
-  class DuplicateWarningViewModel
-  class AppointmentsViewModel
-  class GuidesViewModel
-}
-
-package "Repositórios e Base Local" {
-  class MedicationRepository
-  class IntakeRepository
-  class AppointmentRepository
-  class QuestionRepository
-  class SettingsRepository
-  class AppDatabase <<Room>>
+  class AppModule {
+    +provideDatabase(context : Context) : AppDatabase
+    +provideDataStore(context : Context) : DataStore<Preferences>
+    +provideTransactionRunner(db : AppDatabase) : DatabaseTransactionRunner
+    +provideClock() : AppClock
+    +provideReminderSync(context : Context, clock : AppClock) : ReminderSync
+  }
 }
 
-package "Alarmes e Sistema" {
-  class ReminderSync <<interface>>
-  class ReminderScheduler
-  class ReminderReceiver <<BroadcastReceiver>>
-  class BootReceiver <<BroadcastReceiver>>
+package "Camada de Repositórios e Stores (@Singleton · repositories/)" as P_REPO {
+  class MedicationRepository {
+    +MedicationRepository(dao : MedicationDao,\n  clock : AppClock, reminderSync : ReminderSync)
+    +observeAll() : Flow<List<Medication>>
+    +observeActive() : Flow<List<Medication>>
+    +observeById(id : String) : Flow<Medication?>
+    +save(medication : Medication, allowDuplicate : Boolean) : ResultWrapper<SaveMedicationOutcome>
+    +suspendMedication(id : String) / resumeMedication(id : String) / finishMedication(id : String)
+    +adjustStock(id : String, delta : Int) : ResultWrapper<Int>
+  }
+
+  class IntakeRepository {
+    +IntakeRepository(medicationDao : MedicationDao, intakeDao : IntakeDao,\n  settingsRepository : SettingsRepository, clock : AppClock,\n  reminderSync : ReminderSync, transactionRunner : DatabaseTransactionRunner)
+    +observeDosesForDate(date : String) : Flow<List<DoseOccurrence>>
+    +register(medicationId : String, date : String, time : String,\n  status : IntakeStatus, reason : String, registeredBy : String) : ResultWrapper<Intake>
+    +undo(medicationId : String, date : String, time : String) : ResultWrapper<Unit>
+    +snooze20Min(medicationId : String, date : String, time : String)
+  }
+
+  class QuestionRepository {
+    +QuestionRepository(dao : QuestionDao, clock : AppClock)
+    +observeAll() : Flow<List<Question>>
+    +add(text : String, context : String, byVoice : Boolean, intakeId : String?) : ResultWrapper<Question>
+    +toggleDone(id : String, done : Boolean) / delete(id : String)
+  }
+
+  class AppointmentRepository {
+    +AppointmentRepository(dao : AppointmentDao, clock : AppClock)
+    +observeAll() : Flow<List<Appointment>>
+    +save(appointment : Appointment) / delete(id : String)
+  }
+
+  class ChecklistRepository {
+    +ChecklistRepository(dao : ChecklistDao)
+    +observeList(listId : String) : Flow<Map<String, Boolean>>
+    +setChecked(listId : String, itemId : String, checked : Boolean)
+  }
+
+  class SettingsRepository {
+    +SettingsRepository(dataStore : DataStore<Preferences>)
+    +settings : Flow<UserSettings>
+    +snoozedDoses : Flow<Map<String, Long>>
+    +finishOnboarding(profile : Profile, name : String)
+    +setLargeText(value : Boolean) / setProfile(profile : Profile)
+    +setPin(pin : String) / checkPin(pin : String) : Boolean
+    +recordPinFailure(now : Long) : Long
+  }
+
+  class DemoDataRepository {
+    +DemoDataRepository(db : AppDatabase, settingsRepository : SettingsRepository,\n  clock : AppClock, reminderSync : ReminderSync)
+    +ensureAdultSeedIfNeeded(profile : Profile) : Boolean
+    +resetDemo() / clearAllData()
+  }
+
+  class LeafletCatalogRepository {
+    +LeafletCatalogRepository(context : Context)
+    +findByGtin(gtin : String?) : LocalLeaflet?
+    +findInText(rawText : String) : LocalLeaflet?
+  }
+
+  class LessonsRepository {
+    +allGuides() : List<HealthGuide>
+    +getGuide(id : String) : HealthGuide?
+    +guideIdFor(medication : Medication) : String?
+  }
+
+  class GlossaryRepository {
+    +allTerms() : List<GlossaryTerm>
+    +carePlaces() : List<CarePlace>
+  }
+
+  class LoginRepository {
+    +LoginRepository(auth : FirebaseAuth, db : FirebaseFirestore)
+    +login(email : String, password : String) : Flow<ResultWrapper<User>>
+    +register(name : String, email : String, password : String, accountType : AccountType)
+    +sendPasswordReset(email : String) / logout()
+  }
 }
 
-MainActivity --> Screen
-TodayView --> TodayViewModel
-BoxesView --> BoxesViewModel
-AppointmentsView --> AppointmentsViewModel
-GuidesView --> GuidesViewModel
+package "Persistência Local (database/ · DataStore)" as P_DB {
+  class AppDatabase {
+    +medicationDao() : MedicationDao
+    +intakeDao() : IntakeDao
+    +questionDao() : QuestionDao
+    +appointmentDao() : AppointmentDao
+    +checklistDao() : ChecklistDao
+  }
 
-TodayViewModel --> IntakeRepository
-TodayViewModel --> MedicationRepository
-TodayViewModel --> AppointmentRepository
-BoxesViewModel --> MedicationRepository
-AddEditMedicationViewModel --> MedicationRepository
-DuplicateWarningViewModel --> MedicationRepository
-DuplicateWarningViewModel --> QuestionRepository
-AppointmentsViewModel --> AppointmentRepository
+  interface DatabaseTransactionRunner {
+    +runInTransaction(block : suspend () -> T) : T
+  }
+  class RoomTransactionRunner {
+    +RoomTransactionRunner(db : AppDatabase)
+  }
+  class "DataStore<Preferences>" as DataStorePrefs
+}
 
-MedicationRepository --> AppDatabase
-IntakeRepository --> AppDatabase
-AppointmentRepository --> AppDatabase
-QuestionRepository --> AppDatabase
+package "Serviços Locais Android (reminders/ · ocr/ · ai/ · voz)" as P_SVC {
+  interface ReminderSync {
+    +scheduleAll(medications : List<Medication>)
+    +schedule(medication : Medication) / cancel(medication : Medication)
+    +snooze20Min(medication : Medication, date : String, time : String)
+    +cancelSnooze(medicationId : String, time : String)
+  }
+
+  class AndroidReminderSync {
+    +AndroidReminderSync(context : Context, clock : AppClock)
+  }
+
+  class ReminderScheduler {
+    +scheduleAll(context : Context, medications : List<Medication>, nowMillis : Long)
+    +scheduleOccurrence(context : Context, medicationId : String,\n  medicationName : String, dose : String, time : String, triggerAtMillis : Long)
+    +snooze20Min(...) / cancel(...)
+  }
+
+  class ReminderReceiver {
+    +onReceive(context : Context, intent : Intent)
+  }
+
+  class BootReceiver {
+    +onReceive(context : Context, intent : Intent)
+  }
+
+  class NotificationChannels {
+    +DOSES_CHANNEL_ID : String
+    +ensureCreated(context : Context)
+  }
+
+  class LocalScanAnalyzer {
+    +scanBarcodeFromProxy(imageProxy : ImageProxy, onDetected, onFinished)
+    +recognizeTextFromProxy(imageProxy : ImageProxy, onResult, onError)
+    +scanFromGalleryUri(context : Context, uri : Uri, mode : ScanMode, ...)
+  }
+
+  class BarcodeParser {
+    +parse(rawValue : String, isDataMatrix : Boolean) : ParsedBarcode?
+  }
+
+  class OcrExtractor {
+    +fromBarcode(parsed : ParsedBarcode, catalog : LeafletCatalogRepository) : ScanDraft
+    +fromOcrText(rawText : String, mode : ScanMode, catalog : LeafletCatalogRepository) : ScanDraft
+  }
+
+  class Anonymizer {
+    +anonymize(text : String) : AnonymizedText
+  }
+
+  class AiClient <<Fase 4>> {
+    +isConfigured : Boolean
+    +chat(system : String, user : String, json : Boolean) : String
+  }
+
+  class Speaker {
+    +isSpeaking : StateFlow<Boolean>
+    +init(context : Context) / speak(text : String) / stop()
+  }
+}
+
+MainActivity --> AppViewModel
+AppViewModel --> SettingsRepository
+AppViewModel --> MedicationRepository
+AppViewModel --> IntakeRepository
+AppViewModel --> QuestionRepository
+AppViewModel --> DemoDataRepository
+AppViewModel --> ReminderSync
+
+MedicationRepository --> AppDatabase : MedicationDao
 MedicationRepository --> ReminderSync
+IntakeRepository --> AppDatabase : MedicationDao + IntakeDao
+IntakeRepository --> SettingsRepository
 IntakeRepository --> ReminderSync
-ReminderScheduler ..|> ReminderSync
-ReminderScheduler ..> ReminderReceiver : AlarmManager
-ReminderReceiver --> IntakeRepository
-BootReceiver --> ReminderSync
+IntakeRepository --> DatabaseTransactionRunner
+QuestionRepository --> AppDatabase : QuestionDao
+AppointmentRepository --> AppDatabase : AppointmentDao
+ChecklistRepository --> AppDatabase : ChecklistDao
+SettingsRepository --> DataStorePrefs
+DemoDataRepository --> AppDatabase
+DemoDataRepository --> SettingsRepository
+DemoDataRepository --> ReminderSync
 
-legend bottom
-  Cada ecrã usa Uls.colors/type/metrics e ui/components/ (FormScaffold, ScreenHeader, UlsCard, GlassDock).
-  Voz: object Speaker (TextToSpeech PT-PT). Câmara/OCR (Fase 2) e IA MedGemma (Fase 3) ligam-se aos repositórios.
-endlegend
+RoomTransactionRunner ..|> DatabaseTransactionRunner
+RoomTransactionRunner --> AppDatabase
+AndroidReminderSync ..|> ReminderSync
+AndroidReminderSync --> ReminderScheduler
+ReminderReceiver --> IntakeRepository
+ReminderReceiver --> AppDatabase : MedicationDao + IntakeDao
+ReminderReceiver --> ReminderScheduler
+BootReceiver --> MedicationRepository
+BootReceiver --> ReminderScheduler
+LocalScanAnalyzer --> BarcodeParser
+OcrExtractor --> Anonymizer
+OcrExtractor --> LeafletCatalogRepository
+
+' Empilhamento vertical limpo por classes-ancora (evita largura excessiva)
+AppModule -[hidden]down- QuestionRepository
+AppViewModel -[hidden]down- MedicationRepository
+MedicationRepository -[hidden]down- AppointmentRepository
+IntakeRepository -[hidden]down- ChecklistRepository
+QuestionRepository -[hidden]down- SettingsRepository
+DemoDataRepository -[hidden]down- LoginRepository
+LessonsRepository -[hidden]down- GlossaryRepository
+GlossaryRepository -[hidden]down- LeafletCatalogRepository
+SettingsRepository -[hidden]down- RoomTransactionRunner
+AppointmentRepository -[hidden]down- AppDatabase
+AppDatabase -[hidden]down- AndroidReminderSync
+DatabaseTransactionRunner -[hidden]down- LocalScanAnalyzer
+RoomTransactionRunner -[hidden]down- ReminderReceiver
+ReminderReceiver -[hidden]down- BootReceiver
+BootReceiver -[hidden]down- NotificationChannels
+AndroidReminderSync -[hidden]down- ReminderScheduler
+LocalScanAnalyzer -[hidden]down- BarcodeParser
+OcrExtractor -[hidden]down- Anonymizer
+NotificationChannels -[hidden]down- Speaker
+Speaker -[hidden]down- AiClient
+
+legend bottom left
+  <b>Arquitetura real em main (Fases 0–3):</b> Kotlin + Jetpack Compose + MVVM + Hilt + Room + DataStore.
+  <b>Componentes UI partilhados:</b> Dock, PlusMenu, Wash, Glass, Buttons, Fields, Headers, FormScaffold, PinPad, Surfaces.
+  <b>Stores em memória:</b> PendingMedicationDraftStore, PendingScanDraftStore · <b>Relógio:</b> AppClock / SystemAppClock.
+  <b>Nota:</b> Os 33 ViewModels (@HiltViewModel) por ecrã e respetivos construtores constam na Figura 03b.
+end legend
+@enduml
+
+@startuml 03b-viewmodels-app
+!include estilo.iuml
+top to bottom direction
+skinparam nodesep 24
+skinparam ranksep 30
+skinparam classAttributeIconSize 0
+
+package "Entrada, Bloqueio, Conta D01 e Definições (ui/welcome · ui/lock · ui/login · ui/settings)" {
+  class WelcomeViewModel {
+    +WelcomeViewModel(settingsRepository : SettingsRepository, demoDataRepository : DemoDataRepository)
+    +selectProfile(profile : Profile) / updateName(name : String)
+    +continueWithoutAccount(onSuccess : (Profile) -> Unit)
+  }
+
+  class LockViewModel {
+    +LockViewModel(settingsRepository : SettingsRepository)
+    +showPin() / showFingerprint() / onDigit(digit : Char) / unlock()
+  }
+
+  class PinSetupViewModel {
+    +PinSetupViewModel(settingsRepository : SettingsRepository)
+    +onDigit(digit : Char) / onDelete()
+  }
+
+  class SettingsViewModel {
+    +SettingsViewModel(settingsRepository : SettingsRepository,\n  loginRepository : LoginRepository, demoDataRepository : DemoDataRepository)
+    +setProfile(profile : Profile) / setLargeText(value : Boolean)
+    +setThemeMode(mode : ThemeMode) / disableLock() / resetDemoData() / logout()
+  }
+
+  class LoginViewModel {
+    +LoginViewModel(loginRepository : LoginRepository, settingsRepository : SettingsRepository)
+    +login(onSuccess : (Profile) -> Unit)
+  }
+
+  class RegisterViewModel {
+    +RegisterViewModel(loginRepository : LoginRepository, settingsRepository : SettingsRepository)
+    +register(onSuccess : (Profile) -> Unit)
+  }
+}
+
+package "Perfil Adulto — Hoje, Caixas e Câmara/OCR (ui/today · ui/boxes · ui/scan)" {
+  class TodayViewModel {
+    +TodayViewModel(medicationRepository : MedicationRepository,\n  intakeRepository : IntakeRepository, appointmentRepository : AppointmentRepository,\n  settingsRepository : SettingsRepository, glossaryRepository : GlossaryRepository, clock : AppClock)
+    +refreshNow() / markTaken(dose : DoseOccurrence)
+    +undoDose(dose : DoseOccurrence) / snooze20Min(dose : DoseOccurrence)
+  }
+
+  class NotTakenViewModel {
+    +NotTakenViewModel(medicationRepository : MedicationRepository,\n  intakeRepository : IntakeRepository, questionRepository : QuestionRepository)
+    +load(medicationId : String, time : String)
+    +recordMissed(medicationId : String, date : String, time : String, reason : String, onDone : () -> Unit)
+    +saveDoubtAndOpenQuestions(medicationId : String, date : String, time : String, onDone : () -> Unit)
+  }
+
+  class BoxesViewModel {
+    +BoxesViewModel(medicationRepository : MedicationRepository)
+    +uiState : StateFlow<BoxesViewState>
+  }
+
+  class AddEditMedicationViewModel {
+    +AddEditMedicationViewModel(medicationRepository : MedicationRepository,\n  draftStore : PendingMedicationDraftStore)
+    +loadIfEditing(id : String?) / setAsNeeded(value : Boolean)
+    +save(onSaved : () -> Unit, onDuplicate : () -> Unit)
+  }
+
+  class MedicationDetailViewModel {
+    +MedicationDetailViewModel(medicationRepository : MedicationRepository,\n  intakeRepository : IntakeRepository)
+    +load(medicationId : String) / suspend() / resume() / finish()
+  }
+
+  class DuplicateWarningViewModel {
+    +DuplicateWarningViewModel(draftStore : PendingMedicationDraftStore,\n  medicationRepository : MedicationRepository, questionRepository : QuestionRepository)
+    +saveAnyway(onSaved : () -> Unit) / saveQuestionForNurseOrDoctor(onDone : () -> Unit)
+  }
+
+  class ScanCameraViewModel {
+    +ScanCameraViewModel(catalog : LeafletCatalogRepository, scanDraftStore : PendingScanDraftStore)
+    +initMode(mode : ScanMode) / setMode(mode : ScanMode)
+    +onBarcodeDetected(parsed : ParsedBarcode, onReadyForReview : () -> Unit)
+    +onOcrTextRecognized(rawText : String, onReadyForReview : () -> Unit)
+  }
+
+  class ScanReviewViewModel {
+    +ScanReviewViewModel(scanDraftStore : PendingScanDraftStore,\n  medicationRepository : MedicationRepository, duplicateDraftStore : PendingMedicationDraftStore)
+    +toggleHumanConfirmation()
+    +confirmAndCompare(onSaved : () -> Unit, onDuplicate : () -> Unit)
+  }
+}
+
+package "Consultas, Guias e Perfil Sénior (ui/appointments · ui/guides · ui/senior)" {
+  class AppointmentsViewModel {
+    +AppointmentsViewModel(appointmentRepository : AppointmentRepository,\n  questionRepository : QuestionRepository, checklistRepository : ChecklistRepository)
+    +uiState : StateFlow<AppointmentsViewState>
+  }
+
+  class QuestionsViewModel {
+    +QuestionsViewModel(questionRepository : QuestionRepository)
+    +updateDraft(value : String) / addQuestion() / toggleDone(question : Question) / delete(id : String)
+  }
+
+  class SummaryViewModel {
+    +SummaryViewModel(medicationRepository,\n  questionRepository, appointmentRepository,\n  settingsRepository : SettingsRepository)
+    +saveClinicalNotes(allergies : String, supplements : String)
+  }
+
+  class GuidesViewModel {
+    +GuidesViewModel(lessonsRepository : LessonsRepository,\n  glossaryRepository : GlossaryRepository)
+    +uiState : StateFlow<GuidesViewState>
+  }
+
+  class GuideDetailViewModel {
+    +GuideDetailViewModel(lessonsRepository : LessonsRepository,\n  questionRepository : QuestionRepository)
+    +loadInitialGuide(guideId : String)\n+selectSection(index : Int) / saveCurrentQuestion()
+  }
+
+  class SeniorHomeViewModel {
+    +SeniorHomeViewModel(medicationRepository,\n  intakeRepository, settingsRepository, clock : AppClock)
+    +markTaken(dose : DoseOccurrence)\n+undoDose(dose : DoseOccurrence) / snooze20Min(dose)
+  }
+
+  class SeniorBoxesViewModel {
+    +SeniorBoxesViewModel(medicationRepository : MedicationRepository)
+    +medicationSpeech(medication : Medication) : String
+  }
+
+  class SeniorHelpViewModel {
+    +SeniorHelpViewModel(questionRepository : QuestionRepository,\n  appointmentRepository : AppointmentRepository)
+    +saveVoiceQuestion(text : String, byVoice : Boolean, onSaved)
+  }
+
+  class CallReminderViewModel {
+    +CallReminderViewModel(medicationRepository,\n  intakeRepository, clock : AppClock)
+    +load(medicationId : String?, date : String?, time : String?)\n+snooze20Min(onDone : () -> Unit)
+  }
+}
+
+legend bottom left
+  <b>Outros ViewModels implementados em main:</b> RecoverViewModel(LoginRepository), HistoryViewModel(MedicationRepository, IntakeRepository, AppClock),
+  StockViewModel(MedicationRepository, AppClock), AppointmentEditViewModel(AppointmentRepository), PrepareViewModel(ChecklistRepository, QuestionRepository),
+  SurgeryViewModel(ChecklistRepository), FallsViewModel(ChecklistRepository), PlacesViewModel(GlossaryRepository),
+  SearchViewModel(MedicationRepository, QuestionRepository, LessonsRepository, GlossaryRepository).
+  <b>Áreas planeadas (Fases 5 e 6):</b> Criança e Cuidador utilizam atualmente o ecrã provisório TabView.
+end legend
 @enduml

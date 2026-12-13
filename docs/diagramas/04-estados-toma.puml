@@ -1,43 +1,50 @@
-@startuml
+@startuml 04-estados-toma
 !include estilo.iuml
-title Diagrama de Estados — Ciclo de Vida de uma Toma (Intake)
 top to bottom direction
-skinparam nodesep 45
-skinparam ranksep 42
+skinparam nodesep 42
+skinparam ranksep 38
 
-[*] --> Agendada : caixa ativa com hora\n/ ReminderScheduler.scheduleAll()
+[*] --> Agendada : caixa ativa com horário\n/ ReminderSync.schedule(medication)
 
-state "Agendada" as Agendada : alarme diário ativo\nno AlarmManager
-state "Notificada" as Notificada : notificação alta prioridade\n(som e luz)
-state "Adiada" as Adiada : novo alarme em +20 min
-state "Por registar" as PorRegistar : visível no cartão\n«Próxima toma» no Início
+state "Agendada" as Agendada : alarme ativo no AlarmManager\n(diário, por horário da caixa)
+state "Notificada" as Notificada : notificação privada (VISIBILITY_PRIVATE)\nou CallReminderView ao tocar (Sénior)
+state "Adiada" as Adiada : alarme reagendado (+20 min)\ne snoozedDoses em DataStore
+state "Por registar" as PorRegistar : visível no cartão «Próxima toma»\n(TodayView / SeniorHomeView)
 
-state "Tomada" as Tomada : status = TOMADA\nregisteredBy = utente ou cuidador
-state "Não tomada" as NaoTomada : status = NAO_TOMADA\naviso genérico: não tomar a dobrar
+state "Tomada" as Tomada : status = TOMADA\nregisteredBy = "Utente" ou "Notificação"
+state "Não tomada" as NaoTomada : status = NAO_TOMADA\norientação: não dobrar a dose
 state "Com dúvida" as Duvida : status = DUVIDA\ncria Question para a consulta
 
-Agendada --> Notificada : chega a hora marcada
-Agendada --> PorRegistar : utente abre a app\nantes da hora
+Agendada --> Notificada : chega a hora marcada\n/ ReminderReceiver (ACTION_ALARM)
+Agendada --> PorRegistar : utente abre a aplicação\nantes da hora
+Agendada --> [*] : caixa suspensa ou terminada
 
-Notificada --> Adiada : toca «Adiar 20 min»
+Notificada --> Adiada : «Adiar 20 min» (ACTION_SNOOZE_DOSE)\nou «Mais tarde» em CallReminderView
 Adiada --> Notificada : decorrem 20 minutos
-Notificada --> PorRegistar : notificação ignorada
-Notificada --> Tomada : toca «Já tomei»\nna notificação
+Adiada --> Tomada : «Já tomei» na app\ndurante o adiamento
+Notificada --> PorRegistar : toca na notificação, ignora,\nou «Atender» em CallReminderView
+Notificada --> Tomada : ação rápida «Já tomei»\nna notificação (ACTION_TAKE_DOSE)
 
-PorRegistar --> Tomada : «Já tomei»
-PorRegistar --> NaoTomada : «Não tomei»
-PorRegistar --> Duvida : «Tenho uma dúvida»\n/ QuestionRepository.add()
+PorRegistar --> Tomada : «Já tomei»\n/ IntakeRepository.register(TOMADA)
+PorRegistar --> NaoTomada : «Não tomei» (NotTakenView)\n/ IntakeRepository.register(NAO_TOMADA)
+PorRegistar --> Duvida : «Guardar dúvida» (NotTakenView)\n/ IntakeRepository.register(DUVIDA) + QuestionRepository.add()
+PorRegistar --> [*] : fim do dia sem registo
+
 Tomada --> PorRegistar : «Desfazer»\n/ IntakeRepository.undo()
+NaoTomada --> PorRegistar : corrigir / desfazer\n/ IntakeRepository.undo()
+Duvida --> PorRegistar : corrigir / desfazer\n/ IntakeRepository.undo()
 
-Tomada --> [*]
-NaoTomada --> [*]
-Duvida --> [*]
+Tomada --> [*] : fim do dia
+NaoTomada --> [*] : fim do dia
+Duvida --> [*] : fim do dia
 
 note right of Agendada
-  No dia seguinte, o alarme diário
-  origina uma nova ocorrência de toma.
-  Atender ou abrir a notificação não
-  regista automaticamente TOMADA.
+  No dia seguinte, ReminderReceiver reagenda
+  automaticamente a nova ocorrência de toma.
+  Abrir a notificação ou tocar em «Atender»
+  em CallReminderView nunca marca TOMADA.
+  Medicamentos «em SOS» (asNeeded = true)
+  não agendam alarmes fixos diários.
 end note
 
 @enduml

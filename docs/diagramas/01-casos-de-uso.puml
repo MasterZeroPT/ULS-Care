@@ -1,23 +1,23 @@
 @startuml uc-01-medicacao
 !include estilo.iuml
-title UC1: Adicionar caixa ou receita e obter explicação
 left to right direction
-skinparam nodesep 25
-skinparam ranksep 70
+skinparam nodesep 22
+skinparam ranksep 65
 
 actor "Utente" as U
-actor "Infomed /\nInfarmed" as INF
-actor "Serviço de IA\n(LLM)" as IA
+actor "Catálogo local /\nINFARMED (Infomed)" as INF
+actor "Serviço de IA\n(MedGemma · Fase 4)" as IA
 
 rectangle "ULS-Care" {
   usecase "Adicionar caixa ou receita" as UC1
-  usecase "Ler DataMatrix / EAN-13\nou OCR local" as A
-  usecase "Anonimizar texto\nlocalmente" as B
+  usecase "Ler código DataMatrix\nou EAN-13 (local)" as A1
+  usecase "Ler receita ou caixa\npor OCR local" as A2
+  usecase "Anonimizar texto\nlocalmente (PII)" as B
   usecase "Confirmar dados lidos" as C
   usecase "Detetar princípio\nativo duplicado" as D
   usecase "Guardar dúvida\npara a consulta" as E
-  usecase "Agendar lembretes" as F
-  usecase "Explicar medicamento\nem linguagem simples" as G
+  usecase "Agendar lembretes\ne stock" as F
+  usecase "Explicar medicamento\n(estático F1–3 · IA F4)" as G
 }
 
 U --> UC1
@@ -25,19 +25,20 @@ U --> G
 UC1 ..> C : <<include>>
 UC1 ..> D : <<include>>
 UC1 ..> F : <<include>>
-A .up.> UC1 : <<extend>>
+A1 .up.> UC1 : <<extend>>
+A2 .up.> UC1 : <<extend>>
+A2 ..> B : <<include>>
 E .up.> D : <<extend>>
-A ..> B : <<include>>
-A -- INF
+A1 -- INF
+B -- IA : texto anonimizado\n(Fase 4)
 G -- INF
-G -- IA
+G -- IA : reformulação\n(Fase 4)
 @enduml
 
 @startuml uc-02-lembretes
 !include estilo.iuml
-title UC2: Responder ao lembrete e registar a toma
 left to right direction
-skinparam nodesep 30
+skinparam nodesep 28
 skinparam ranksep 60
 
 actor "Utente" as U
@@ -46,29 +47,30 @@ rectangle "ULS-Care" {
   usecase "Responder ao lembrete\ne registar a toma" as UC2
   usecase "Adiar 20 minutos" as A
   usecase "Registar dúvida\nsobre a toma" as B
+  usecase "Atender lembrete em\nformato de chamada (Sénior)" as C
 }
 
 U --> UC2
 A .up.> UC2 : <<extend>>
 B .up.> UC2 : <<extend>>
+C .down.> UC2 : <<extend>>
 @enduml
 
 @startuml uc-03-cuidador
 !include estilo.iuml
-title UC3: Acompanhamento autorizado pelo cuidador (QR / PIN)
 left to right direction
-skinparam nodesep 30
-skinparam ranksep 70
+skinparam nodesep 28
+skinparam ranksep 65
 
-actor "Utente" as U
+actor "Utente\n(titular)" as U
 actor "Cuidador\nautorizado" as C
 
-rectangle "ULS-Care" {
-  usecase "Gerar código QR / PIN (5 min)\ne definir permissões" as A
-  usecase "Terminar partilha" as B
-  usecase "Ler QR ou introduzir PIN\ne aceitar partilha" as D
-  usecase "Consultar caixas e registar\ntoma assistida" as E
-  usecase "Verificar permissão\nativa" as F
+rectangle "ULS-Care (Extensão D01 · Fase 6)" {
+  usecase "Gerar código QR / PIN (5 min)\ne definir permissões" as A <<Fase 6 · D01>>
+  usecase "Terminar partilha" as B <<Fase 6 · D01>>
+  usecase "Ler QR ou introduzir PIN\ne confirmar partilha" as D <<Fase 6 · D01>>
+  usecase "Consultar caixas e registar\ntoma assistida" as E <<Fase 6 · D01>>
+  usecase "Verificar permissão\nativa no servidor" as F <<Fase 6 · D01>>
 }
 
 U --> A
