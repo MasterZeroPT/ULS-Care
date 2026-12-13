@@ -19,7 +19,7 @@
 \usepackage{enumitem}
 \usepackage{caption}
 \usepackage{float}
-\usepackage[section]{placeins}
+\usepackage[section,below]{placeins}
 \usepackage{pdflscape}
 \usepackage{setspace}
 \usepackage{microtype}
@@ -101,8 +101,8 @@
     \setlength{\fboxsep}{0pt}%
     \setlength{\fboxrule}{0.4pt}%
     \fcolorbox{rulegray}{white}{%
-      \includegraphics[width=\dimexpr\linewidth-0.8pt\relax,height=0.29\textheight,keepaspectratio]{mockups/#1}%
-    }\\[4pt]
+      \includegraphics[width=\dimexpr\linewidth-0.8pt\relax,height=0.20\textheight,keepaspectratio]{mockups/#1}%
+    }\\[3pt]
     {\footnotesize\textit{\color{muted}#2}}
   \end{minipage}%
 }
@@ -434,13 +434,13 @@ Para facilitar a leitura, os diagramas de casos de uso apresentam-se separados p
 \diagfig[0.74\textwidth]{0.29\textheight}{uc-02-lembretes.png}{UC2: Responder ao lembrete e registar a toma (incluindo chamada assistiva no Modo Sénior).}{fig:uc2}
 \diagfig[0.74\textwidth]{0.29\textheight}{uc-03-cuidador.png}{UC3: Acompanhamento autorizado pelo cuidador (Extensão D01 · Fase 6).}{fig:uc3}
 
-\FloatBarrier
-
+\clearpage
 \subsection{UC1: Adicionar caixa ou receita e obter explicação}
 \label{sec:uc1}
 
-\begin{table}[htbp]
-  \centering\small
+\begin{table}[H]
+  \centering\footnotesize
+  \renewcommand{\arraystretch}{1.14}
   \caption{Especificação funcional do caso de uso UC1.}
   \label{tab:uc1}
   \begin{tabularx}{\textwidth}{L{3.5cm} Y}
@@ -471,6 +471,7 @@ Para facilitar a leitura, os diagramas de casos de uso apresentam-se separados p
   \end{tabularx}
 \end{table}
 
+\clearpage
 \subsection{UC2: Responder ao lembrete e registar a toma}
 \label{sec:uc2}
 
@@ -503,6 +504,7 @@ Para facilitar a leitura, os diagramas de casos de uso apresentam-se separados p
   \end{tabularx}
 \end{table}
 
+\clearpage
 \subsection{UC3: Acompanhamento autorizado pelo cuidador (Extensão D01 · Fase~6)}
 \label{sec:uc3}
 
@@ -535,9 +537,7 @@ Para facilitar a leitura, os diagramas de casos de uso apresentam-se separados p
   \end{tabularx}
 \end{table}
 
-\FloatBarrier
-
-% ============================================================================
+\clearpage
 \section{Modelo de Classes}
 \label{sec:classes}
 % ============================================================================
@@ -553,15 +553,13 @@ Para viabilizar a área infantil na Fase~5 e o acompanhamento opcional pelo cuid
 
 \begin{landscape}
 \diagfig[0.98\linewidth]{0.82\textheight}{02-modelo-classes.png}{Modelo de classes de domínio 1:1 com o código Kotlin: persistência local Room/DataStore (Fases 0--3) e extensões planeadas (Fases 5--6).}{fig:modelo-classes}
-\end{landscape}
-
+\clearpage
 \subsection{Arquitetura da aplicação Android (MVVM e Jetpack Compose)}
 \label{sec:classes-app}
 
-A arquitetura da aplicação separa a interface declarativa (\code{@Composable}), a gestão de estado imutável (\code{ViewModel} com \code{StateFlow}), a camada de repositórios (fonte única de verdade sobre \code{Room} e \code{DataStore}) e os serviços nativos do dispositivo (\code{AndroidReminderSync}/\code{ReminderScheduler}, \code{CameraX} + \code{ML Kit}, \code{Speaker} e reconhecimento de voz). Para preservar a legibilidade em página A4 com fidelidade 1:1 aos construtores injetados (\code{@Inject constructor}) e assinaturas de métodos, a estrutura divide-se na Figura~\ref{fig:classes-app} (camadas de arranque, repositórios, persistência e serviços nativos) e na Figura~\ref{fig:classes-viewmodels} (catálogo de \code{ViewModel} por módulo funcional).
+A arquitetura da aplicação separa a interface declarativa (\code{@Composable}), a gestão de estado imutável (\code{ViewModel} com \code{StateFlow}), a camada de repositórios (fonte única de verdade sobre \code{Room} e \code{DataStore}) e os serviços nativos do dispositivo (\code{AndroidReminderSync}/\code{ReminderScheduler}, \code{CameraX} + \code{ML Kit}, \code{Speaker} e reconhecimento de voz). Para preservar a legibilidade com fidelidade 1:1 aos construtores injetados (\code{@Inject constructor}) e assinaturas de métodos, a estrutura divide-se na Figura~\ref{fig:classes-app} e na Figura~\ref{fig:classes-viewmodels}.
 
-\begin{landscape}
-\diagfig[0.98\linewidth]{0.82\textheight}{03-classes-app.png}{Arquitetura Android 1:1: arranque, injeção Hilt, repositórios, persistência local Room/DataStore e serviços nativos.}{fig:classes-app}
+\diagfig[0.98\linewidth]{0.68\textheight}{03-classes-app.png}{Arquitetura Android 1:1: arranque, injeção Hilt, repositórios, persistência local Room/DataStore e serviços nativos.}{fig:classes-app}
 \clearpage
 \diagfig[0.98\linewidth]{0.82\textheight}{03b-viewmodels-app.png}{Catálogo 1:1 dos ViewModels (\code{@HiltViewModel}) por módulo funcional, com construtores injetados e métodos públicos.}{fig:classes-viewmodels}
 \end{landscape}
@@ -582,6 +580,7 @@ A Figura~\ref{fig:est-toma} representa os estados diários de uma toma agendada,
 
 \diagfig[0.90\textwidth]{0.38\textheight}{04-estados-toma.png}{Ciclo de vida de uma toma (lembrete, registo e reversão).}{fig:est-toma}
 
+\FloatBarrier
 \subsection{Ciclo de vida de uma caixa de medicação}
 \label{sec:est-med}
 
@@ -589,6 +588,7 @@ A Figura~\ref{fig:est-med} cobre a criação manual ou assistida por câmara (\c
 
 \diagfig[0.92\textwidth]{0.38\textheight}{05-estados-medicacao.png}{Ciclo de vida de uma caixa de medicação (leitura local, revisão obrigatória e gestão).}{fig:est-med}
 
+\FloatBarrier
 \subsection{Ciclo de vida da autorização do cuidador (Extensão D01 · Fase~6)}
 \label{sec:est-partilha}
 
@@ -798,13 +798,13 @@ Em termos de implementação atual no ramo \code{main}, os ecrãs dos perfis \te
 \subsection{Perfil Sénior (D.~Maria, persona prioritária) e Perfil Adulto (Ricardo, 38 anos) --- Fases~1 a~3}
 \label{sec:mockups-senior-adulto}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \mockcell{claro-senior-home.png}{Sénior: Início (20:00)}\hfill
   \mockcell{claro-senior-call.png}{Sénior: Chamada assistiva}\hfill
   \mockcell{claro-senior-help.png}{Sénior: Ajuda por voz}\hfill
   \mockcell{claro-senior-falls.png}{Sénior: Pós-alta e quedas}
-  \vspace{8pt}
+  \vspace{5pt}
 
   \mockcell{claro-adult-home.png}{Adulto: Início}\hfill
   \mockcell{claro-cam-code.png}{Câmara: Código DataMatrix}\hfill
@@ -814,6 +814,7 @@ Em termos de implementação atual no ramo \code{main}, os ecrãs dos perfis \te
   \label{fig:mockups-1}
 \end{figure}
 
+\FloatBarrier
 \subsection{Acesso sem conta, definições, segurança clínica e módulos das Fases~4 a~6}
 \label{sec:mockups-seguranca-fases}
 
@@ -858,31 +859,51 @@ Na configuração atual (MVP local, Fases~0 a~3), a aplicação compila e funcio
 \subsection{Rastreabilidade entre ecrãs, código Kotlin e casos de uso}
 \label{sec:rastreabilidade}
 
-\begin{table}[htbp]
-  \centering\small
-  \caption{Rastreabilidade 1:1 entre os ecrãs da ULS-Care, os ficheiros Kotlin em \code{main} e os casos de uso / fases.}
-  \label{tab:rastreabilidade}
-  \begin{tabularx}{\textwidth}{L{3.5cm} Y L{2.5cm}}
-    \toprule
-    \rowcolor{thead}\textbf{Ecrã / Funcionalidade} & \textbf{Ficheiros Kotlin reais (\code{ipca.healthcode.ulscare})} & \textbf{UC / Fase} \\
-    \midrule
-    Acesso sem conta e bloqueio local & \code{ui/welcome/WelcomeView.kt}, \code{WelcomeViewModel.kt}, \code{ui/lock/LockView.kt}, \code{LockViewModel.kt}, \code{PinSetupView.kt}, \code{PinSetupViewModel.kt}, \code{Biometrics.kt}, \code{repositories/PinHash.kt} & F0 (RGPD) \\
-    Conta opcional (Extensão~D01) & \code{ui/login/LoginView.kt}, \code{LoginViewModel.kt}, \code{RegisterView.kt}, \code{RegisterViewModel.kt}, \code{RecoverView.kt}, \code{RecoverViewModel.kt}, \code{repositories/LoginRepository.kt}, \code{AuthMessages.kt} & UC3 / D01 (F0 base; F6 partilha) \\
-    Início, Registo e Não tomei (Adulto) & \code{ui/today/TodayView.kt}, \code{TodayViewModel.kt}, \code{HistoryView.kt}, \code{HistoryViewModel.kt}, \code{NotTakenView.kt}, \code{NotTakenViewModel.kt} & UC2 (F1) \\
-    Início Sénior e Chamada assistiva & \code{ui/senior/SeniorHomeView.kt}, \code{SeniorHomeViewModel.kt}, \code{CallReminderView.kt}, \code{CallReminderViewModel.kt}, \code{SeniorVoiceSheet.kt} & UC2 (F3) \\
-    Caixas, Detalhe e \emph{Stock} & \code{ui/boxes/BoxesView.kt}, \code{BoxesViewModel.kt}, \code{MedicationDetailView.kt}, \code{MedicationDetailViewModel.kt}, \code{StockView.kt}, \code{StockViewModel.kt}, \code{ui/senior/SeniorBoxesView.kt}, \code{SeniorBoxesViewModel.kt} & UC1, UC2 (F1 / F3) \\
-    Adicionar / Editar caixa e Duplicação & \code{ui/boxes/AddEditMedicationView.kt}, \code{AddEditMedicationViewModel.kt}, \code{DuplicateWarningView.kt} (\code{DuplicateMedicationView}), \code{DuplicateWarningViewModel.kt}, \code{repositories/PendingMedicationDraftStore.kt} & UC1, RF08 (F1) \\
-    Câmara DataMatrix / OCR e Revisão & \code{ui/scan/ScanCameraView.kt}, \code{ScanCameraViewModel.kt}, \code{ScanReviewView.kt}, \code{ScanReviewViewModel.kt}, \code{ocr/LocalScanAnalyzer.kt}, \code{BarcodeParser.kt}, \code{OcrExtractor.kt}, \code{ScanModels.kt}, \code{ai/Anonymizer.kt}, \code{repositories/LeafletCatalogRepository.kt}, \code{PendingScanDraftStore.kt} & UC1, RF09 (F2) \\
-    Alarmes e Notificações de lembrete & \code{reminders/ReminderSync.kt} (\code{AndroidReminderSync}), \code{ReminderScheduler.kt}, \code{ReminderReceiver.kt}, \code{BootReceiver.kt}, \code{NotificationChannels.kt} & UC2 (F1 / F3) \\
-    Consultas, Dúvidas, Preparação e Pós-alta & \code{ui/appointments/AppointmentsView.kt}, \code{AppointmentEditView.kt}, \code{QuestionsView.kt}, \code{PrepareView.kt}, \code{SummaryView.kt}, \code{SurgeryView.kt}, \code{FallsView.kt}, \code{PlacesView.kt} (e respetivos \code{ViewModel}) & Consulta (F1) \\
-    Guias práticos ULSBE e Glossário & \code{ui/guides/GuidesView.kt}, \code{GuidesViewModel.kt}, \code{GuideDetailView.kt}, \code{GuideDetailViewModel.kt}, \code{repositories/LessonsRepository.kt}, \code{GlossaryRepository.kt} & Literacia (F1; IA na F4) \\
-    Preciso de ajuda (Sénior: SNS~24, 112, Voz) & \code{ui/senior/SeniorHelpView.kt}, \code{SeniorHelpViewModel.kt}, \code{SeniorVoiceSheet.kt}, \code{SeniorVoiceHelper.kt} & Ajuda (F3) \\
-    Definições, Pesquisa, «A+», Voz e Doca & \code{ui/settings/SettingsView.kt}, \code{SettingsViewModel.kt}, \code{ui/search/SearchView.kt}, \code{SearchViewModel.kt}, \code{ui/AppViewModel.kt}, \code{MainActivity.kt}, \code{Speaker.kt}, \code{ui/components/Dock.kt}, \code{ui/theme/} & Acessibilidade (F0--F3) \\
-    Áreas Criança e Cuidador (D01) & Ecrã provisório atual: \code{ui/home/TabView.kt} (rotas definidas em \code{models/Profile.kt}); ecrãs dedicados planeados para as Fases~5 e~6 & UC3 / D01 (F5--F6) \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+A Tabela~\ref{tab:rastreabilidade} apresenta a correspondência direta entre cada ecrã ou módulo funcional da aplicação, os ficheiros Kotlin implementados no ramo \code{main} e o respetivo caso de uso ou fase.
 
+{\small
+\begin{longtable}{L{3.5cm} L{8.5cm} L{2.7cm}}
+  \caption{Rastreabilidade 1:1 entre os ecrãs da ULS-Care, os ficheiros Kotlin em \code{main} e os casos de uso / fases.}
+  \label{tab:rastreabilidade}\\
+  \toprule
+  \rowcolor{thead}\textbf{Ecrã / Funcionalidade} & \textbf{Ficheiros Kotlin reais (\code{ipca.healthcode.ulscare})} & \textbf{UC / Fase} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{thead}\textbf{Ecrã / Funcionalidade} & \textbf{Ficheiros Kotlin reais (\code{ipca.healthcode.ulscare})} & \textbf{UC / Fase} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Acesso sem conta e bloqueio local & \code{ui/welcome/WelcomeView.kt}, \code{WelcomeViewModel.kt}, \code{ui/lock/LockView.kt}, \code{LockViewModel.kt}, \code{PinSetupView.kt}, \code{PinSetupViewModel.kt}, \code{Biometrics.kt}, \code{repositories/PinHash.kt} & F0 (RGPD) \\
+  \midrule
+  Conta opcional (Extensão~D01) & \code{ui/login/LoginView.kt}, \code{LoginViewModel.kt}, \code{RegisterView.kt}, \code{RegisterViewModel.kt}, \code{RecoverView.kt}, \code{RecoverViewModel.kt}, \code{repositories/LoginRepository.kt}, \code{AuthMessages.kt} & UC3 / D01 (F0 base; F6 partilha) \\
+  \midrule
+  Início, Registo e Não tomei (Adulto) & \code{ui/today/TodayView.kt}, \code{TodayViewModel.kt}, \code{HistoryView.kt}, \code{HistoryViewModel.kt}, \code{NotTakenView.kt}, \code{NotTakenViewModel.kt} & UC2 (F1) \\
+  \midrule
+  Início Sénior e Chamada assistiva & \code{ui/senior/SeniorHomeView.kt}, \code{SeniorHomeViewModel.kt}, \code{CallReminderView.kt}, \code{CallReminderViewModel.kt}, \code{SeniorVoiceSheet.kt} & UC2 (F3) \\
+  \midrule
+  Caixas, Detalhe e \emph{Stock} & \code{ui/boxes/BoxesView.kt}, \code{BoxesViewModel.kt}, \code{MedicationDetailView.kt}, \code{MedicationDetailViewModel.kt}, \code{StockView.kt}, \code{StockViewModel.kt}, \code{ui/senior/SeniorBoxesView.kt}, \code{SeniorBoxesViewModel.kt} & UC1, UC2 (F1 / F3) \\
+  \midrule
+  Adicionar / Editar caixa e Duplicação & \code{ui/boxes/AddEditMedicationView.kt}, \code{AddEditMedicationViewModel.kt}, \code{DuplicateWarningView.kt} (\code{DuplicateMedicationView}), \code{DuplicateWarningViewModel.kt}, \code{repositories/PendingMedicationDraftStore.kt} & UC1, RF08 (F1) \\
+  \midrule
+  Câmara DataMatrix / OCR e Revisão & \code{ui/scan/ScanCameraView.kt}, \code{ScanCameraViewModel.kt}, \code{ScanReviewView.kt}, \code{ScanReviewViewModel.kt}, \code{ocr/LocalScanAnalyzer.kt}, \code{BarcodeParser.kt}, \code{OcrExtractor.kt}, \code{ScanModels.kt}, \code{ai/Anonymizer.kt}, \code{repositories/LeafletCatalogRepository.kt}, \code{PendingScanDraftStore.kt} & UC1, RF09 (F2) \\
+  \midrule
+  Alarmes e Notificações de lembrete & \code{reminders/ReminderSync.kt} (\code{AndroidReminderSync}), \code{ReminderScheduler.kt}, \code{ReminderReceiver.kt}, \code{BootReceiver.kt}, \code{NotificationChannels.kt} & UC2 (F1 / F3) \\
+  \midrule
+  Consultas, Dúvidas, Preparação e Pós-alta & \code{ui/appointments/AppointmentsView.kt}, \code{AppointmentEditView.kt}, \code{QuestionsView.kt}, \code{PrepareView.kt}, \code{SummaryView.kt}, \code{SurgeryView.kt}, \code{FallsView.kt}, \code{PlacesView.kt} (e respetivos \code{ViewModel}) & Consulta (F1) \\
+  \midrule
+  Guias práticos ULSBE e Glossário & \code{ui/guides/GuidesView.kt}, \code{GuidesViewModel.kt}, \code{GuideDetailView.kt}, \code{GuideDetailViewModel.kt}, \code{repositories/LessonsRepository.kt}, \code{GlossaryRepository.kt} & Literacia (F1; IA na F4) \\
+  \midrule
+  Preciso de ajuda (Sénior: SNS~24, 112, Voz) & \code{ui/senior/SeniorHelpView.kt}, \code{SeniorHelpViewModel.kt}, \code{SeniorVoiceSheet.kt}, \code{SeniorVoiceHelper.kt} & Ajuda (F3) \\
+  \midrule
+  Definições, Pesquisa, «A+», Voz e Doca & \code{ui/settings/SettingsView.kt}, \code{SettingsViewModel.kt}, \code{ui/search/SearchView.kt}, \code{SearchViewModel.kt}, \code{ui/AppViewModel.kt}, \code{MainActivity.kt}, \code{Speaker.kt}, \code{ui/components/Dock.kt}, \code{ui/theme/} & Acessibilidade (F0--F3) \\
+  \midrule
+  Áreas Criança e Cuidador (D01) & Ecrã provisório atual: \code{ui/home/TabView.kt} (rotas definidas em \code{models/Profile.kt}); ecrãs dedicados planeados para as Fases~5 e~6 & UC3 / D01 (F5--F6) \\
+\end{longtable}
+}
+
+\FloatBarrier
 \subsection{Estado atual de implementação e evolução planeada}
 \label{sec:estado-atual}
 
@@ -906,6 +927,7 @@ Na configuração atual (MVP local, Fases~0 a~3), a aplicação compila e funcio
 \end{table}
 
 % ============================================================================
+\clearpage
 \section{Conclusão e Trabalho Futuro}
 \label{sec:conclusao}
 % ============================================================================
