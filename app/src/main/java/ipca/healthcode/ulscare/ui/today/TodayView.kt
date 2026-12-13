@@ -95,6 +95,7 @@ import ipca.healthcode.ulscare.ui.components.GroupedList
 import ipca.healthcode.ulscare.ui.components.LargeTitle
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
 import ipca.healthcode.ulscare.ui.components.MonthCalendarSheet
+import ipca.healthcode.ulscare.ui.components.MonthDaySummary
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.RowDivider
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
@@ -109,7 +110,10 @@ import ipca.healthcode.ulscare.ui.components.cardElevation
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.components.staggerItem
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import java.util.Date
@@ -131,9 +135,6 @@ fun TodayView(
 ) {
     val viewModel : TodayViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
-    var monthOpen by rememberSaveable { mutableStateOf(false) }
-    var monthOffset by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -143,8 +144,6 @@ fun TodayView(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val scrollState = rememberScrollState()
-    TrackDockScroll(scrollState)
     val context = LocalContext.current
     var notifGranted by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
     var notifRequested by rememberSaveable { mutableStateOf(false) }
@@ -161,6 +160,72 @@ fun TodayView(
         !notifGranted &&
         !notifPromptDismissed &&
         uiState.activeRegularMeds.isNotEmpty()
+
+    TodayContent(
+        uiState = uiState,
+        settings = settings,
+        bottomPadding = bottomPadding,
+        showNotifPrompt = showNotifPrompt,
+        onActivateNotifications = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val activity = context.findActivity()
+                val permanentlyDenied = notifRequested &&
+                    activity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    )
+                if (permanentlyDenied) {
+                    ReminderScheduler.openNotificationSettings(context)
+                } else {
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        },
+        onDismissNotifications = { notifPromptDismissed = true },
+        onMarkTaken = viewModel::markTaken,
+        onUndoDose = viewModel::undoDose,
+        onSnooze20Min = viewModel::snooze20Min,
+        monthGridProvider = viewModel::monthGrid,
+        onSearch = onSearch,
+        onProfile = onProfile,
+        onHistory = onHistory,
+        onStock = onStock,
+        onNotTaken = onNotTaken,
+        onAppointment = onAppointment,
+        onPlaces = onPlaces,
+        onGuide = onGuide,
+        onAddMedication = onAddMedication,
+    )
+}
+
+@Composable
+fun TodayContent(
+    uiState : TodayViewState,
+    settings : UserSettings,
+    bottomPadding : Dp,
+    showNotifPrompt : Boolean = false,
+    onActivateNotifications : () -> Unit = {},
+    onDismissNotifications : () -> Unit = {},
+    onMarkTaken : (DoseOccurrence) -> Unit = {},
+    onUndoDose : (DoseOccurrence) -> Unit = {},
+    onSnooze20Min : (DoseOccurrence) -> Unit = {},
+    monthGridProvider : (year : Int, month : Int) -> Pair<Int, List<MonthDaySummary>> = { _, _ -> 0 to emptyList() },
+    onSearch : () -> Unit = {},
+    onProfile : () -> Unit = {},
+    onHistory : () -> Unit = {},
+    onStock : () -> Unit = {},
+    onNotTaken : (medicationId : String, date : String, time : String) -> Unit = { _, _, _ -> },
+    onAppointment : () -> Unit = {},
+    onPlaces : () -> Unit = {},
+    onGuide : (String) -> Unit = {},
+    onAddMedication : () -> Unit = {},
+) {
+    val colors = Uls.colors
+    var monthOpen by rememberSaveable { mutableStateOf(false) }
+    var monthOffset by rememberSaveable { mutableIntStateOf(0) }
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
 
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -244,9 +309,9 @@ fun TodayView(
                         DoseHeroCard(
                             dose = dose,
                             speechText = buildTodaySpeech(uiState),
-                            onTake = { viewModel.markTaken(dose) },
-                            onUndo = { viewModel.undoDose(dose) },
-                            onSnooze = { viewModel.snooze20Min(dose) },
+                            onTake = { onMarkTaken(dose) },
+                            onUndo = { onUndoDose(dose) },
+                            onSnooze = { onSnooze20Min(dose) },
                             onNotTaken = { onNotTaken(dose.medication.id, dose.date, dose.time) },
                             modifier = Modifier.staggerItem(0)
                         )
@@ -255,21 +320,8 @@ fun TodayView(
                     if (showNotifPrompt) {
                         Spacer(Modifier.height(14.dp))
                         NotificationPromptCard(
-                            onActivate = {
-                                val activity = context.findActivity()
-                                val permanentlyDenied = notifRequested &&
-                                    activity != null &&
-                                    !ActivityCompat.shouldShowRequestPermissionRationale(
-                                        activity,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    )
-                                if (permanentlyDenied) {
-                                    ReminderScheduler.openNotificationSettings(context)
-                                } else {
-                                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                            },
-                            onDismiss = { notifPromptDismissed = true }
+                            onActivate = onActivateNotifications,
+                            onDismiss = onDismissNotifications
                         )
                     }
 
@@ -357,7 +409,7 @@ fun TodayView(
             visible = monthOpen,
             monthOffset = monthOffset,
             onMonthOffsetChange = { monthOffset = it },
-            summariesProvider = { year, month -> viewModel.monthGrid(year, month) },
+            summariesProvider = monthGridProvider,
             onDismiss = { monthOpen = false }
         )
     }
@@ -1009,4 +1061,32 @@ private fun buildTodaySpeech(state : TodayViewState) : String {
         "Próxima toma às ${next.time}: ${next.medication.activeIngredient} ${next.medication.strength}, ${next.medication.dose}, estado $status."
     } else ""
     return "${state.greetingTitle} Hoje tomou ${state.todayDone} de ${state.todayTotal} tomas. Adesão semanal ${state.weekPct} por cento. $nextPart"
+}
+
+@UlsLightDarkPreview
+@Composable
+fun TodayViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        TodayContent(
+            uiState = TodayViewState(
+                greetingTitle = "Boa tarde, Ricardo!",
+                headerDate = PreviewFixtures.HEADER_DATE,
+                nowMinutes = 18 * 60 + 30,
+                todayDone = 2,
+                todayTotal = 3,
+                weekPct = 91,
+                daysInHome = 6,
+                nextDose = PreviewFixtures.nextDose,
+                todayDoses = PreviewFixtures.todayDoses,
+                stockTiles = PreviewFixtures.medications.take(2),
+                nextAppointment = PreviewFixtures.appointments.first(),
+                firstPlace = PreviewFixtures.carePlaces.first(),
+                hasAnyMedication = true,
+                activeRegularMeds = PreviewFixtures.medications.take(2),
+                isLoading = false,
+            ),
+            settings = PreviewFixtures.adultSettings,
+            bottomPadding = 120.dp,
+        )
+    }
 }

@@ -20,12 +20,30 @@ import ipca.healthcode.ulscare.ui.components.NoticeBox
 import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsTextField
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
 fun RecoverView(onBack : () -> Unit = {}) {
     val viewModel : RecoverViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    RecoverContent(
+        uiState = uiState,
+        onBack = onBack,
+        onEmailChange = viewModel::updateEmail,
+        onSend = viewModel::send,
+    )
+}
+
+@Composable
+fun RecoverContent(
+    uiState : RecoverViewState,
+    onBack : () -> Unit,
+    onEmailChange : (String) -> Unit,
+    onSend : () -> Unit,
+) {
     val colors = Uls.colors
 
     FormScaffold(
@@ -45,11 +63,11 @@ fun RecoverView(onBack : () -> Unit = {}) {
         UlsTextField(
             label = "Email",
             value = uiState.email,
-            onValueChange = viewModel::updateEmail,
+            onValueChange = onEmailChange,
             placeholder = "nome@exemplo.pt",
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Send,
-            onImeAction = viewModel::send
+            onImeAction = onSend
         )
         uiState.error?.let {
             NoticeBox(it, modifier = Modifier.padding(top = 16.dp))
@@ -61,7 +79,20 @@ fun RecoverView(onBack : () -> Unit = {}) {
         if (uiState.sent) {
             SecondaryButton(text = "Voltar para entrar", onClick = onBack, modifier = Modifier.fillMaxWidth())
         } else {
-            PrimaryButton(text = "Enviar instruções", onClick = viewModel::send, isLoading = uiState.isLoading)
+            PrimaryButton(text = "Enviar instruções", onClick = onSend, isLoading = uiState.isLoading)
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun RecoverViewPreview() {
+    ULSCareTheme {
+        RecoverContent(
+            uiState = RecoverViewState(email = "ana@exemplo.pt", sent = true),
+            onBack = {},
+            onEmailChange = {},
+            onSend = {},
+        )
     }
 }

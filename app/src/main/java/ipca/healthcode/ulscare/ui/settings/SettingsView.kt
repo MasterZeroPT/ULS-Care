@@ -58,6 +58,9 @@ import ipca.healthcode.ulscare.ui.components.SegmentedPicker
 import ipca.healthcode.ulscare.ui.components.SettingsIcon
 import ipca.healthcode.ulscare.ui.components.ToggleRow
 import ipca.healthcode.ulscare.ui.components.UlsTextField
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -70,17 +73,11 @@ fun SettingsView(
 ) {
     val viewModel : SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val settings = uiState.settings
-    val colors = Uls.colors
     val context = LocalContext.current
-    // o nome é editado aqui e só se grava ao sair do campo / fechar
-    var name by remember(settings.name) { mutableStateOf(settings.name) }
 
     var notifGranted by remember { mutableStateOf(ReminderScheduler.hasNotificationPermission(context)) }
     var notifRequested by rememberSaveable { mutableStateOf(false) }
     var exactGranted by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
-    var confirmResetDemo by remember { mutableStateOf(false) }
-    var confirmClearAll by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notifGranted = granted
         notifRequested = true
@@ -90,10 +87,94 @@ fun SettingsView(
         exactGranted = ReminderScheduler.canScheduleExactAlarms(context)
     }
 
-    val close = {
-        viewModel.setName(name)
-        onClose()
-    }
+    SettingsContent(
+        uiState = uiState,
+        notifGranted = notifGranted,
+        exactGranted = exactGranted,
+        onClose = { name ->
+            viewModel.setName(name)
+            onClose()
+        },
+        onProfileSelect = { profile, name ->
+            viewModel.setName(name)
+            viewModel.setProfile(profile)
+            onProfileChanged(profile)
+        },
+        onSaveName = viewModel::setName,
+        onLargeTextChange = viewModel::setLargeText,
+        onReadAloudChange = viewModel::setReadAloud,
+        onReduceTransparencyChange = viewModel::setReduceTransparency,
+        onThemeModeChange = viewModel::setThemeMode,
+        onAppLockChange = { on -> if (on) onSetPin() else viewModel.disableLock() },
+        onSetPin = onSetPin,
+        onNotificationsClick = {
+            if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val activity = context.findActivity()
+                val permanentlyDenied = notifRequested &&
+                    activity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    )
+                if (permanentlyDenied) {
+                    ReminderScheduler.openNotificationSettings(context)
+                } else {
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            } else if (!exactGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        "package:${context.packageName}".toUri()
+                    )
+                )
+            } else {
+                Toast.makeText(context, "Os avisos de medicação estão ativos.", Toast.LENGTH_SHORT).show()
+            }
+        },
+        onLogin = onLogin,
+        onRegister = onRegister,
+        onLogout = viewModel::logout,
+        onResetDemoData = {
+            viewModel.resetDemoData()
+            Toast.makeText(context, "Dados de demonstração repostos.", Toast.LENGTH_SHORT).show()
+        },
+        onClearAllData = {
+            viewModel.clearAllData()
+            Toast.makeText(context, "Dados locais apagados.", Toast.LENGTH_SHORT).show()
+        },
+    )
+}
+
+@Composable
+fun SettingsContent(
+    uiState : SettingsViewState,
+    notifGranted : Boolean,
+    exactGranted : Boolean,
+    onClose : (String) -> Unit,
+    onProfileSelect : (Profile, String) -> Unit,
+    onSaveName : (String) -> Unit,
+    onLargeTextChange : (Boolean) -> Unit,
+    onReadAloudChange : (Boolean) -> Unit,
+    onReduceTransparencyChange : (Boolean) -> Unit,
+    onThemeModeChange : (ThemeMode) -> Unit,
+    onAppLockChange : (Boolean) -> Unit,
+    onSetPin : () -> Unit,
+    onNotificationsClick : () -> Unit,
+    onLogin : () -> Unit,
+    onRegister : () -> Unit,
+    onLogout : () -> Unit,
+    onResetDemoData : () -> Unit,
+    onClearAllData : () -> Unit,
+) {
+    val settings = uiState.settings
+    val colors = Uls.colors
+    // o nome é editado aqui e só se grava ao sair do campo / fechar
+    var name by remember(settings.name) { mutableStateOf(settings.name) }
+    var confirmResetDemo by remember { mutableStateOf(false) }
+    var confirmClearAll by remember { mutableStateOf(false) }
+
+    val close = { onClose(name) }
     FormScaffold(title = "Definições", onBack = close, isSheet = true, actions = {
         // ✓ do mockup: grava e fecha (o ✕ também grava, nada se perde)
         GlassIconButton(icon = R.drawable.ph_check_bold, contentDescription = "Concluído", onClick = close, size = 44.dp)
@@ -130,9 +211,7 @@ fun SettingsView(
             label = { it.label },
             onSelect = { profile ->
                 if (profile != settings.profile) {
-                    viewModel.setName(name)
-                    viewModel.setProfile(profile)
-                    onProfileChanged(profile)
+                    onProfileSelect(profile, name)
                 }
             }
         )
@@ -143,7 +222,7 @@ fun SettingsView(
             onValueChange = { name = it.take(20) },
             placeholder = "Ex.: D. Maria",
             imeAction = ImeAction.Done,
-            onImeAction = { viewModel.setName(name) }
+            onImeAction = { onSaveName(name) }
         )
 
         SectionHeader("Leitura e desempenho")
@@ -152,21 +231,21 @@ fun SettingsView(
                 title = "Letra maior",
                 subtitle = "Aumenta o texto em toda a aplicação",
                 checked = settings.largeText,
-                onCheckedChange = viewModel::setLargeText
+                onCheckedChange = onLargeTextChange
             )
             RowDivider()
             ToggleRow(
                 title = "Ler em voz alta",
                 subtitle = "Voz em português para ouvir qualquer ecrã",
                 checked = settings.readAloud,
-                onCheckedChange = viewModel::setReadAloud
+                onCheckedChange = onReadAloudChange
             )
             RowDivider()
             ToggleRow(
                 title = "Reduzir transparências",
                 subtitle = "Desativa o blur para telemóveis mais antigos ou maior contraste",
                 checked = settings.reduceTransparency,
-                onCheckedChange = viewModel::setReduceTransparency
+                onCheckedChange = onReduceTransparencyChange
             )
         }
 
@@ -175,7 +254,7 @@ fun SettingsView(
             options = ThemeMode.entries,
             selected = settings.themeMode,
             label = { it.label },
-            onSelect = viewModel::setThemeMode
+            onSelect = onThemeModeChange
         )
 
         SectionHeader("Geral")
@@ -185,7 +264,7 @@ fun SettingsView(
                 title = "Entrada rápida",
                 subtitle = "Impressão digital ou PIN de 4 algarismos ao abrir",
                 checked = settings.appLock,
-                onCheckedChange = { on -> if (on) onSetPin() else viewModel.disableLock() },
+                onCheckedChange = onAppLockChange,
                 leading = { SettingsIcon(R.drawable.ph_fingerprint_simple_fill, colors.settingsGreen) }
             )
             if (settings.appLock) {
@@ -206,31 +285,7 @@ fun SettingsView(
                     else -> "Notificações e alarmes exatos ligados"
                 },
                 leading = { SettingsIcon(R.drawable.ph_bell_fill, colors.settingsOrange) },
-                onClick = {
-                    if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val activity = context.findActivity()
-                        val permanentlyDenied = notifRequested &&
-                            activity != null &&
-                            !ActivityCompat.shouldShowRequestPermissionRationale(
-                                activity,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            )
-                        if (permanentlyDenied) {
-                            ReminderScheduler.openNotificationSettings(context)
-                        } else {
-                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    } else if (!exactGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        context.startActivity(
-                            Intent(
-                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                "package:${context.packageName}".toUri()
-                            )
-                        )
-                    } else {
-                        Toast.makeText(context, "Os avisos de medicação estão ativos.", Toast.LENGTH_SHORT).show()
-                    }
-                }
+                onClick = onNotificationsClick
             )
             RowDivider(startIndent = 62.dp)
             if (uiState.accountEmail == null) {
@@ -258,7 +313,7 @@ fun SettingsView(
                     subtitle = "Os dados deste telemóvel ficam guardados",
                     titleColor = colors.red,
                     leading = { SettingsIcon(R.drawable.ph_arrow_right_bold, colors.settingsRed) },
-                    onClick = viewModel::logout
+                    onClick = onLogout
                 )
             }
         }
@@ -311,8 +366,7 @@ fun SettingsView(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmResetDemo = false
-                        viewModel.resetDemoData()
-                        Toast.makeText(context, "Dados de demonstração repostos.", Toast.LENGTH_SHORT).show()
+                        onResetDemoData()
                     }) {
                         Text("Repor", style = Uls.type.bodyStrong, color = colors.accent)
                     }
@@ -341,8 +395,7 @@ fun SettingsView(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClearAll = false
-                        viewModel.clearAllData()
-                        Toast.makeText(context, "Dados locais apagados.", Toast.LENGTH_SHORT).show()
+                        onClearAllData()
                     }) {
                         Text("Limpar", style = Uls.type.bodyStrong, color = colors.red)
                     }
@@ -362,6 +415,36 @@ fun SettingsView(
             color = colors.ink3,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun SettingsViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        SettingsContent(
+            uiState = SettingsViewState(
+                settings = PreviewFixtures.adultSettings.copy(appLock = true),
+                accountEmail = null,
+            ),
+            notifGranted = true,
+            exactGranted = true,
+            onClose = {},
+            onProfileSelect = { _, _ -> },
+            onSaveName = {},
+            onLargeTextChange = {},
+            onReadAloudChange = {},
+            onReduceTransparencyChange = {},
+            onThemeModeChange = {},
+            onAppLockChange = {},
+            onSetPin = {},
+            onNotificationsClick = {},
+            onLogin = {},
+            onRegister = {},
+            onLogout = {},
+            onResetDemoData = {},
+            onClearAllData = {},
         )
     }
 }

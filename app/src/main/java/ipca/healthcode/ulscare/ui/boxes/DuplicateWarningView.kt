@@ -27,6 +27,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.repositories.DuplicateConflict
 import ipca.healthcode.ulscare.ui.components.BadgePill
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.MedBoxArt
@@ -35,6 +36,9 @@ import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.SpeakPill
 import ipca.healthcode.ulscare.ui.components.UlsCard
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -45,10 +49,28 @@ fun DuplicateMedicationView(
 ) {
     val viewModel : DuplicateWarningViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    DuplicateMedicationContent(
+        uiState = uiState,
+        onBack = { viewModel.cancel(onBack) },
+        onSaveQuestion = { viewModel.saveQuestionForNurseOrDoctor(onGoQuestions) },
+        onSaveAnyway = { viewModel.saveAnyway(onGoBoxes) },
+        onGoBoxes = { viewModel.cancel(onGoBoxes) },
+    )
+}
+
+@Composable
+fun DuplicateMedicationContent(
+    uiState : DuplicateWarningViewState,
+    onBack : () -> Unit = {},
+    onSaveQuestion : () -> Unit = {},
+    onSaveAnyway : () -> Unit = {},
+    onGoBoxes : () -> Unit = {},
+) {
     val colors = Uls.colors
     val conflict = uiState.conflict
 
-    FormScaffold(title = "Caixa nova", onBack = { viewModel.cancel(onBack) }, isSheet = true) {
+    FormScaffold(title = "Caixa nova", onBack = onBack, isSheet = true) {
         if (conflict != null) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -151,18 +173,18 @@ fun DuplicateMedicationView(
             PrimaryButton(
                 text = "Guardar dúvida para o enfermeiro ou médico",
                 icon = R.drawable.ph_question_fill,
-                onClick = { viewModel.saveQuestionForNurseOrDoctor(onGoQuestions) }
+                onClick = onSaveQuestion
             )
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
                 text = "Guardar na mesma",
-                onClick = { viewModel.saveAnyway(onGoBoxes) },
+                onClick = onSaveAnyway,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
                 text = "Cancelar",
-                onClick = { viewModel.cancel(onBack) },
+                onClick = onBack,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
@@ -174,12 +196,12 @@ fun DuplicateMedicationView(
             PrimaryButton(
                 text = "Ver as minhas caixas",
                 icon = R.drawable.ph_package_fill,
-                onClick = { viewModel.cancel(onGoBoxes) }
+                onClick = onGoBoxes
             )
             Spacer(Modifier.height(8.dp))
             SecondaryButton(
                 text = "Fechar",
-                onClick = { viewModel.cancel(onBack) },
+                onClick = onBack,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -213,5 +235,20 @@ private fun CompareBoxColumn(
             Spacer(Modifier.height(6.dp))
             Text(note, style = Uls.type.foot.copy(fontWeight = FontWeight.SemiBold), color = noteColor, textAlign = TextAlign.Center)
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun DuplicateMedicationViewPreview() {
+    val existing = PreviewFixtures.medications[2]
+    val candidate = existing.copy(id = "new-paracetamol", name = "Ben-u-ron 500 mg")
+    ULSCareTheme {
+        DuplicateMedicationContent(
+            uiState = DuplicateWarningViewState(
+                conflict = DuplicateConflict(existing = existing, candidate = candidate),
+                hasPendingCandidate = true,
+            )
+        )
     }
 }

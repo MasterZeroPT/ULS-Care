@@ -73,13 +73,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import kotlinx.coroutines.delay
@@ -208,18 +211,28 @@ fun Dock(
         label = "plusRot"
     )
     val colors = Uls.colors
+    val backdropFade = if (showMic) {
+        // Sénior (letra grande): fade mais denso atrás da Doca para legibilidade máxima.
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.12f to colors.bg.copy(alpha = 0.84f),
+            0.36f to colors.bg.copy(alpha = 0.97f),
+            0.55f to colors.bg,
+            1f to colors.bg,
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.22f to colors.bg.copy(alpha = 0.65f),
+            0.55f to colors.bg.copy(alpha = 0.95f),
+            0.75f to colors.bg,
+            1f to colors.bg,
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.22f to colors.bg.copy(alpha = 0.65f),
-                    0.55f to colors.bg.copy(alpha = 0.95f),
-                    0.75f to colors.bg,
-                    1f to colors.bg,
-                )
-            )
+            .background(backdropFade)
             .padding(top = 18.dp)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp)
@@ -583,5 +596,30 @@ fun PlusMenu(
                 SecondaryButton(text = "Fechar", onClick = onDismiss, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+@Preview(name = "Doca Adulto", showBackground = true, widthDp = 402)
+@Composable
+fun DockAdultPreview() {
+    ULSCareTheme {
+        Dock(
+            tabs = Profile.ADULTO.tabs,
+            current = Tab.TODAY,
+            onTab = {},
+            showQuestion = true,
+            questionHints = askHintsFor(AskContext.TODAY),
+            onQuestion = {},
+            showPlus = true,
+            onPlus = {},
+        )
+    }
+}
+
+@Preview(name = "Menu +", showBackground = true, widthDp = 402, heightDp = 640)
+@Composable
+fun PlusMenuPreview() {
+    ULSCareTheme {
+        PlusMenu(visible = true, onDismiss = {}, onAction = {})
     }
 }

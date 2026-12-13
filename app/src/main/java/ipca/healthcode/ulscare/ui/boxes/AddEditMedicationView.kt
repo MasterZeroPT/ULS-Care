@@ -41,6 +41,8 @@ import ipca.healthcode.ulscare.ui.components.ToggleRow
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.UlsTextField
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -54,11 +56,52 @@ fun AddEditMedicationView(
 ) {
     val viewModel : AddEditMedicationViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
-    val colors = Uls.colors
 
     LaunchedEffect(medicationId) {
         viewModel.loadIfEditing(medicationId)
     }
+
+    AddEditMedicationContent(
+        uiState = uiState,
+        onBack = onBack,
+        onOpenCamera = onOpenCamera,
+        onNameChange = viewModel::updateName,
+        onActiveIngredientChange = viewModel::updateActiveIngredient,
+        onStrengthChange = viewModel::updateStrength,
+        onPurposeChange = viewModel::updatePurpose,
+        onDoseChange = viewModel::updateDose,
+        onInstructionsChange = viewModel::updateInstructions,
+        onStockQtyChange = viewModel::updateStockQty,
+        onAsNeededChange = viewModel::setAsNeeded,
+        onToggleMoment = viewModel::toggleMoment,
+        onRemoveTime = viewModel::removeTime,
+        onNewTimeInputChange = viewModel::updateNewTimeInput,
+        onAddCustomTime = viewModel::addCustomTime,
+        onSave = { viewModel.save(onSaved = onSaved, onDuplicate = onDuplicate) },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddEditMedicationContent(
+    uiState : AddEditMedicationViewState,
+    onBack : () -> Unit = {},
+    onOpenCamera : () -> Unit = {},
+    onNameChange : (String) -> Unit = {},
+    onActiveIngredientChange : (String) -> Unit = {},
+    onStrengthChange : (String) -> Unit = {},
+    onPurposeChange : (String) -> Unit = {},
+    onDoseChange : (String) -> Unit = {},
+    onInstructionsChange : (String) -> Unit = {},
+    onStockQtyChange : (String) -> Unit = {},
+    onAsNeededChange : (Boolean) -> Unit = {},
+    onToggleMoment : (DayMoment) -> Unit = {},
+    onRemoveTime : (String) -> Unit = {},
+    onNewTimeInputChange : (String) -> Unit = {},
+    onAddCustomTime : () -> Unit = {},
+    onSave : () -> Unit = {},
+) {
+    val colors = Uls.colors
 
     FormScaffold(
         title = if (uiState.isEditing) "Editar caixa" else "Adicionar caixa",
@@ -79,14 +122,14 @@ fun AddEditMedicationView(
             UlsTextField(
                 label = "Nome comercial na embalagem",
                 value = uiState.name,
-                onValueChange = viewModel::updateName,
+                onValueChange = onNameChange,
                 placeholder = "Ex.: Ben-u-ron 500 mg"
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Princípio ativo (substância ativa)",
                 value = uiState.activeIngredient,
-                onValueChange = viewModel::updateActiveIngredient,
+                onValueChange = onActiveIngredientChange,
                 placeholder = "Ex.: Paracetamol"
             )
             Spacer(Modifier.height(4.dp))
@@ -99,35 +142,35 @@ fun AddEditMedicationView(
             UlsTextField(
                 label = "Dosagem",
                 value = uiState.strength,
-                onValueChange = viewModel::updateStrength,
+                onValueChange = onStrengthChange,
                 placeholder = "Ex.: 500 mg"
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Para que serve (opcional)",
                 value = uiState.purpose,
-                onValueChange = viewModel::updatePurpose,
+                onValueChange = onPurposeChange,
                 placeholder = "Ex.: Dor ou febre"
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Posologia / Instrução de toma",
                 value = uiState.dose,
-                onValueChange = viewModel::updateDose,
+                onValueChange = onDoseChange,
                 placeholder = "Ex.: 1 comprimido ao pequeno-almoço"
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Notas ou cuidados (opcional)",
                 value = uiState.instructions,
-                onValueChange = viewModel::updateInstructions,
+                onValueChange = onInstructionsChange,
                 placeholder = "Ex.: Tomar após a refeição"
             )
             Spacer(Modifier.height(14.dp))
             UlsTextField(
                 label = "Comprimidos em casa",
                 value = uiState.stockQtyText,
-                onValueChange = viewModel::updateStockQty,
+                onValueChange = onStockQtyChange,
                 keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done
             )
@@ -139,7 +182,7 @@ fun AddEditMedicationView(
                 title = "Toma apenas se necessário",
                 subtitle = "Sem alarme diário (ex.: dor ou febre)",
                 checked = uiState.asNeeded,
-                onCheckedChange = viewModel::setAsNeeded
+                onCheckedChange = onAsNeededChange
             )
         }
 
@@ -159,7 +202,7 @@ fun AddEditMedicationView(
                                 .height(48.dp)
                                 .clip(Capsule)
                                 .background(if (selected) colors.accent else colors.fill)
-                                .pressable(onClick = { viewModel.toggleMoment(moment) })
+                                .pressable(onClick = { onToggleMoment(moment) })
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -187,7 +230,7 @@ fun AddEditMedicationView(
                                     .clip(Capsule)
                                     .background(colors.accentTint)
                                     .border(1.dp, colors.accent.copy(alpha = 0.25f), Capsule)
-                                    .pressable(onClick = { viewModel.removeTime(time) })
+                                    .pressable(onClick = { onRemoveTime(time) })
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -204,15 +247,15 @@ fun AddEditMedicationView(
                     UlsTextField(
                         label = "Outra hora (HH:mm)",
                         value = uiState.newTimeInput,
-                        onValueChange = viewModel::updateNewTimeInput,
+                        onValueChange = onNewTimeInputChange,
                         placeholder = "14:30",
                         imeAction = ImeAction.Done,
-                        onImeAction = viewModel::addCustomTime,
+                        onImeAction = onAddCustomTime,
                         modifier = Modifier.weight(1f)
                     )
                     SecondaryButton(
                         text = "Juntar",
-                        onClick = viewModel::addCustomTime,
+                        onClick = onAddCustomTime,
                         modifier = Modifier.width(104.dp)
                     )
                 }
@@ -228,13 +271,33 @@ fun AddEditMedicationView(
         PrimaryButton(
             text = if (uiState.isEditing) "Guardar alterações" else "Guardar caixa",
             icon = R.drawable.ph_check_bold,
-            onClick = { viewModel.save(onSaved = onSaved, onDuplicate = onDuplicate) }
+            onClick = onSave
         )
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
             text = "Cancelar",
             onClick = onBack,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun AddEditMedicationViewPreview() {
+    ULSCareTheme {
+        AddEditMedicationContent(
+            uiState = AddEditMedicationViewState(
+                name = "Metformina · Caixa A",
+                activeIngredient = "Metformina",
+                strength = "850 mg",
+                purpose = "Açúcar no sangue",
+                dose = "1 comprimido com o jantar",
+                instructions = "Tomar a meio ou no fim da refeição.",
+                moments = listOf(DayMoment.MANHA, DayMoment.JANTAR),
+                times = listOf("08:00", "20:00"),
+                stockQtyText = "20",
+            )
         )
     }
 }

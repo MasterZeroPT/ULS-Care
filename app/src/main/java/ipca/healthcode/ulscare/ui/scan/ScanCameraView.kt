@@ -92,8 +92,10 @@ import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.lock.findActivity
+import ipca.healthcode.ulscare.ui.preview.UlsPreview
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsCameraColors
 import java.util.concurrent.Executors
@@ -257,15 +259,17 @@ fun ScanCameraView(
         }
     }
 
-    val isCodeMode = uiState.mode == ScanMode.CODE
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (isCodeMode) UlsCameraColors.codeBackdrop else UlsCameraColors.backdrop)
-    ) {
-        if (isCodeMode) {
-            // Modo Código (Plano A): visor a ecrã inteiro com mira central recortada (claro-cam-code.png).
+    ScanCameraContent(
+        uiState = uiState,
+        onBack = onBack,
+        onToggleTorch = viewModel::toggleTorch,
+        onSetMode = viewModel::setMode,
+        onSetWideZoom = viewModel::setWideZoom,
+        onCapture = captureForOcr,
+        onPickFromGallery = openGallery,
+        onManualEntry = onManualEntry,
+        onClearError = viewModel::clearError,
+        cameraSurface = { mod, detectBarcodes ->
             CameraPreviewSurface(
                 mode = uiState.mode,
                 analyzer = analyzer,
@@ -276,20 +280,51 @@ fun ScanCameraView(
                     imageCaptureRef.value = capture
                 },
                 onBarcode = { parsed ->
-                    mainExecutor.execute {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        viewModel.onBarcodeDetected(parsed, onReadyForReview)
+                    if (detectBarcodes) {
+                        mainExecutor.execute {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            viewModel.onBarcodeDetected(parsed, onReadyForReview)
+                        }
                     }
                 },
                 onCameraError = { msg -> viewModel.reportFailure(msg) },
-                modifier = Modifier.fillMaxSize(),
+                modifier = mod,
             )
+        },
+    )
+}
+
+@Composable
+fun ScanCameraContent(
+    uiState : ScanCameraViewState,
+    onBack : () -> Unit = {},
+    onToggleTorch : () -> Unit = {},
+    onSetMode : (ScanMode) -> Unit = {},
+    onSetWideZoom : (Boolean) -> Unit = {},
+    onCapture : () -> Unit = {},
+    onPickFromGallery : () -> Unit = {},
+    onManualEntry : () -> Unit = {},
+    onClearError : () -> Unit = {},
+    cameraSurface : @Composable (Modifier, Boolean) -> Unit = { mod, _ ->
+        Box(mod.background(UlsCameraColors.viewfinderFallback))
+    },
+) {
+    val isCodeMode = uiState.mode == ScanMode.CODE
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isCodeMode) UlsCameraColors.codeBackdrop else UlsCameraColors.backdrop)
+    ) {
+        if (isCodeMode) {
+            // Modo Código (Plano A): visor a ecrã inteiro com mira central recortada (claro-cam-code.png).
+            cameraSurface(Modifier.fillMaxSize(), true)
             CodeModeOverlay(
                 torchOn = uiState.torchOn,
                 onBack = onBack,
-                onToggleTorch = viewModel::toggleTorch,
-                onSwitchToBox = { viewModel.setMode(ScanMode.BOX) },
-                onPickFromGallery = openGallery,
+                onToggleTorch = onToggleTorch,
+                onSwitchToBox = { onSetMode(ScanMode.BOX) },
+                onPickFromGallery = onPickFromGallery,
                 onManualEntry = onManualEntry,
             )
         } else {
@@ -304,8 +339,8 @@ fun ScanCameraView(
                 CameraTopBar(
                     torchOn = uiState.torchOn,
                     onBack = onBack,
-                    onToggleTorch = viewModel::toggleTorch,
-                    onPickFromGallery = openGallery,
+                    onToggleTorch = onToggleTorch,
+                    onPickFromGallery = onPickFromGallery,
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -317,19 +352,7 @@ fun ScanCameraView(
                         .clip(SquircleShape(28.dp))
                         .background(UlsCameraColors.viewfinderFallback)
                 ) {
-                    CameraPreviewSurface(
-                        mode = uiState.mode,
-                        analyzer = analyzer,
-                        analysisExecutor = analysisExecutor,
-                        frameBusy = frameBusy,
-                        onCameraBound = { cam, capture ->
-                            cameraRef.value = cam
-                            imageCaptureRef.value = capture
-                        },
-                        onBarcode = {},
-                        onCameraError = { msg -> viewModel.reportFailure(msg) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    cameraSurface(Modifier.fillMaxSize(), false)
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -358,7 +381,7 @@ fun ScanCameraView(
                         Spacer(Modifier.height(12.dp))
                         ZoomSelector(
                             wideZoom = uiState.wideZoom,
-                            onSelectWide = viewModel::setWideZoom,
+                            onSelectWide = onSetWideZoom,
                         )
                     }
                 }
@@ -374,19 +397,19 @@ fun ScanCameraView(
                         icon = if (uiState.mode == ScanMode.PRESCRIPTION) R.drawable.ph_package_fill else R.drawable.ph_file_text_fill,
                         label = if (uiState.mode == ScanMode.PRESCRIPTION) "Caixa" else "Receita",
                         onClick = {
-                            viewModel.setMode(
+                            onSetMode(
                                 if (uiState.mode == ScanMode.PRESCRIPTION) ScanMode.BOX else ScanMode.PRESCRIPTION
                             )
                         },
                     )
                     ShutterButton(
                         isProcessing = uiState.isProcessing,
-                        onClick = captureForOcr,
+                        onClick = onCapture,
                     )
                     CameraModeCircleButton(
                         icon = R.drawable.ph_barcode_bold,
                         label = "Código",
-                        onClick = { viewModel.setMode(ScanMode.CODE) },
+                        onClick = { onSetMode(ScanMode.CODE) },
                     )
                 }
 
@@ -449,7 +472,7 @@ fun ScanCameraView(
                         )
                         PrimaryButton(
                             text = "Tentar novamente",
-                            onClick = viewModel::clearError,
+                            onClick = onClearError,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -972,5 +995,21 @@ private fun CameraPermissionFallback(
         }
 
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@UlsPreview
+@Composable
+fun ScanCameraCodePreview() {
+    ULSCareTheme {
+        ScanCameraContent(uiState = ScanCameraViewState(mode = ScanMode.CODE))
+    }
+}
+
+@UlsPreview
+@Composable
+fun ScanCameraBoxPreview() {
+    ULSCareTheme {
+        ScanCameraContent(uiState = ScanCameraViewState(mode = ScanMode.BOX))
     }
 }

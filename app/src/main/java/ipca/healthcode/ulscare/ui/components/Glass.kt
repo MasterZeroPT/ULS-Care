@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import kotlin.math.sin
 //    e sem passes extra de innerShadow.
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassLiveBlur = staticCompositionLocalOf { true }
+val LocalGlassHighLegibility = staticCompositionLocalOf { false }
 
 // claro: rgba(250,250,252,.58) sobre linear-gradient(160deg, …)
 private val lightStops = arrayOf(
@@ -80,7 +82,9 @@ fun Modifier.glass(
     val dark = colors.isDark
     val hazeState = LocalHazeState.current
     val glassEnabled = Uls.metrics.glassBlur
-    val liveBlur = glassEnabled && hazeState != null && LocalGlassLiveBlur.current
+    val highLegibility = LocalGlassHighLegibility.current
+    // No Preview do Android Studio evita o shader AGSL do Haze (Layoutlib), mantendo o aspeto de vidro.
+    val liveBlur = glassEnabled && hazeState != null && LocalGlassLiveBlur.current && !LocalInspectionMode.current
 
     // 1 única sombra projetada leve por peça (reduz passes GPU por frame)
     var m = this.dropShadow(
@@ -92,7 +96,7 @@ fun Modifier.glass(
         }
     )
 
-    if (glassEnabled && LocalGlassLiveBlur.current && hazeState != null) {
+    if (liveBlur) {
         // o Haze só desfoca e refrata: a cor e as arestas são desenhadas em cache a seguir
         val style = remember(corner, dark, strong) {
             GlassStyle {
@@ -122,16 +126,19 @@ fun Modifier.glass(
     // temporária do blur Haze aumentando a opacidade do véu para não "piscar" transparente.
     val lightStopScale = when {
         !glassEnabled -> 0f
+        liveBlur && highLegibility -> if (strong) 0.72f else 0.62f
         liveBlur -> if (strong) 0.54f else 0.38f
         else -> if (strong) 0.88f else 0.82f
     }
     val lightVeilColor = when {
         !glassEnabled -> colors.surface
+        liveBlur && highLegibility -> lightVeil.copy(alpha = if (strong) 0.68f else 0.58f)
         liveBlur -> lightVeil.copy(alpha = if (strong) 0.44f else 0.30f)
         else -> lightVeil.copy(alpha = if (strong) 0.84f else 0.78f)
     }
     val darkVeilColor = when {
         !glassEnabled -> colors.surface
+        liveBlur && highLegibility -> darkVeil.copy(alpha = if (strong) 0.74f else 0.66f)
         liveBlur -> if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil
         else -> darkVeil.copy(alpha = if (strong) 0.88f else 0.82f)
     }

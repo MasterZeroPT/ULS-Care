@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ fun ULSCareTheme(
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
     }
+    val inspection = LocalInspectionMode.current
     val metrics = UlsMetrics(
         profile = settings.profile,
         scale = settings.textScale,
@@ -79,7 +81,8 @@ fun ULSCareTheme(
         screenPadding = 16.dp,
         baseFontScale = LocalDensity.current.fontScale,
         glassBlur = !settings.reduceTransparency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-        reduceMotion = sysReduceMotion || settings.reduceTransparency,
+        // No Preview do Android Studio reduz movimento para anéis, mostrador e cartões aparecerem logo no estado final.
+        reduceMotion = sysReduceMotion || settings.reduceTransparency || inspection,
     )
 
     val scheme = if (dark) {

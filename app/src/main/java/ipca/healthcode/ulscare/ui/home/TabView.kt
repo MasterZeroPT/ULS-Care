@@ -33,8 +33,8 @@ import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import java.util.Date
 
-// Base dos separadores das fases futuras (Sénior, Criança e Cuidador).
-// Mostra o cabeçalho, o título e o estado vazio até à respetiva fase (Fases 4–6).
+// Base dos separadores das fases futuras (Criança e Cuidador).
+// Mostra o cabeçalho, o título e o estado vazio até à respetiva fase (Fases 5–6).
 @Composable
 fun TabView(
     tab : Tab,

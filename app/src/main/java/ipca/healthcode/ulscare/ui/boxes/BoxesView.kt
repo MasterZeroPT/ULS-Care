@@ -74,7 +74,10 @@ import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.glass
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.components.staggerItem
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 
@@ -92,6 +95,34 @@ fun BoxesView(
 ) {
     val viewModel : BoxesViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    BoxesContent(
+        uiState = uiState,
+        settings = settings,
+        bottomPadding = bottomPadding,
+        onSearch = onSearch,
+        onProfile = onProfile,
+        onMedicationDetail = onMedicationDetail,
+        onAddMedication = onAddMedication,
+        onScanCamera = onScanCamera,
+        onStock = onStock,
+        onDuplicateCheck = onDuplicateCheck,
+    )
+}
+
+@Composable
+fun BoxesContent(
+    uiState : BoxesViewState,
+    settings : UserSettings,
+    bottomPadding : Dp,
+    onSearch : () -> Unit = {},
+    onProfile : () -> Unit = {},
+    onMedicationDetail : (String) -> Unit = {},
+    onAddMedication : () -> Unit = {},
+    onScanCamera : (ScanMode) -> Unit = {},
+    onStock : () -> Unit = {},
+    onDuplicateCheck : () -> Unit = {},
+) {
     val colors = Uls.colors
     var menuOpen by remember { mutableStateOf(false) }
     var photoSheetOpen by remember { mutableStateOf(false) }
@@ -444,5 +475,22 @@ private fun MedicationCard(
                 SegmentedBar(days = days, vertical = true)
             }
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun BoxesViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        BoxesContent(
+            uiState = BoxesViewState(
+                active = PreviewFixtures.medications,
+                finished = listOf(PreviewFixtures.pausedMedication),
+                totalCount = PreviewFixtures.medications.size + 1,
+                isLoading = false,
+            ),
+            settings = PreviewFixtures.adultSettings,
+            bottomPadding = 120.dp,
+        )
     }
 }

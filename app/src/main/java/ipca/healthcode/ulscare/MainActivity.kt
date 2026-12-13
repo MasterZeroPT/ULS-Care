@@ -1,5 +1,6 @@
 package ipca.healthcode.ulscare
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -62,6 +63,7 @@ import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
 import ipca.healthcode.ulscare.models.UserSettings
 import ipca.healthcode.ulscare.ocr.ScanMode
+import ipca.healthcode.ulscare.reminders.ReminderReceiver
 import ipca.healthcode.ulscare.ui.AppViewModel
 import ipca.healthcode.ulscare.ui.appointments.AppointmentEditView
 import ipca.healthcode.ulscare.ui.appointments.AppointmentsView
@@ -81,6 +83,7 @@ import ipca.healthcode.ulscare.ui.components.BoundsRef
 import ipca.healthcode.ulscare.ui.components.Dock
 import ipca.healthcode.ulscare.ui.components.DockCollapseState
 import ipca.healthcode.ulscare.ui.components.LocalDockCollapseState
+import ipca.healthcode.ulscare.ui.components.LocalGlassHighLegibility
 import ipca.healthcode.ulscare.ui.components.LocalGlassLiveBlur
 import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
@@ -96,6 +99,11 @@ import ipca.healthcode.ulscare.ui.login.RegisterView
 import ipca.healthcode.ulscare.ui.scan.ScanCameraView
 import ipca.healthcode.ulscare.ui.scan.ScanReviewView
 import ipca.healthcode.ulscare.ui.search.SearchView
+import ipca.healthcode.ulscare.ui.senior.CallReminderView
+import ipca.healthcode.ulscare.ui.senior.SeniorBoxesView
+import ipca.healthcode.ulscare.ui.senior.SeniorHelpView
+import ipca.healthcode.ulscare.ui.senior.SeniorHomeView
+import ipca.healthcode.ulscare.ui.senior.SeniorVoiceSheet
 import ipca.healthcode.ulscare.ui.settings.SettingsView
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
@@ -104,10 +112,19 @@ import ipca.healthcode.ulscare.ui.today.NotTakenView
 import ipca.healthcode.ulscare.ui.today.TodayView
 import ipca.healthcode.ulscare.ui.welcome.WelcomeView
 
+private data class PendingCallReminder(
+    val medicationId : String,
+    val date : String?,
+    val time : String?,
+)
+
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+    private var pendingCallReminder by mutableStateOf<PendingCallReminder?>(null)
+
     override fun onCreate(savedInstanceState : Bundle?) {
         super.onCreate(savedInstanceState)
+        captureReminderIntent(intent)
 
         enableEdgeToEdge()
         setContent {
@@ -134,13 +151,16 @@ class MainActivity : FragmentActivity() {
                 }
                 ULSCareTheme(settings = current) {
                     // ícones da barra de estado escuros no tema claro e claros no escuro
+                    // (e sempre claros sobre CallReminder ou ScanCamera que têm fundo escuro).
                     val dark = Uls.colors.isDark
-                    LaunchedEffect(dark) {
+                    var forceDarkStatusBar by remember { mutableStateOf(false) }
+                    LaunchedEffect(dark, forceDarkStatusBar) {
                         val transparent = android.graphics.Color.TRANSPARENT
+                        val lightIcons = dark || forceDarkStatusBar
                         enableEdgeToEdge(
-                            statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                            statusBarStyle = if (lightIcons) SystemBarStyle.dark(transparent)
                                 else SystemBarStyle.light(transparent, transparent),
-                            navigationBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                            navigationBarStyle = if (lightIcons) SystemBarStyle.dark(transparent)
                                 else SystemBarStyle.light(transparent, transparent)
                         )
                     }
@@ -149,7 +169,18 @@ class MainActivity : FragmentActivity() {
                         ULSCareApp(
                             current,
                             modifier = if (locked == true) Modifier.clearAndSetSemantics {} else Modifier,
-                            onLargeText = appViewModel::setLargeText
+                            isLocked = locked == true,
+                            pendingCallReminder = pendingCallReminder,
+                            onConsumeCallReminder = { pendingCallReminder = null },
+                            onForceDarkStatusBar = { forceDarkStatusBar = it },
+                            onLargeText = appViewModel::setLargeText,
+                            onSaveSeniorQuestion = appViewModel::saveSeniorVoiceQuestion,
+                            onReadNextDose = {
+                                Speaker.init(this@MainActivity)
+                                appViewModel.readNextDoseSummary { speech ->
+                                    Speaker.speak(speech)
+                                }
+                            },
                         )
                         AnimatedVisibility(visible = locked == true, enter = fadeIn(), exit = fadeOut(tween(250))) {
                             LockView(name = current.name, onUnlocked = appViewModel::unlock)
@@ -159,23 +190,46 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent : Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureReminderIntent(intent)
+    }
+
+    private fun captureReminderIntent(intent : Intent?) {
+        val medId = intent?.getStringExtra(ReminderReceiver.EXTRA_MEDICATION_ID)?.takeIf { it.isNotBlank() } ?: return
+        val date = intent.getStringExtra(ReminderReceiver.EXTRA_DATE)
+        val time = intent.getStringExtra(ReminderReceiver.EXTRA_TIME)
+        pendingCallReminder = PendingCallReminder(medId, date, time)
+        intent.removeExtra(ReminderReceiver.EXTRA_MEDICATION_ID)
+    }
 }
 
 @Composable
-fun ULSCareApp(
+private fun ULSCareApp(
     settings : UserSettings,
     modifier : Modifier = Modifier,
+    isLocked : Boolean = false,
+    pendingCallReminder : PendingCallReminder? = null,
+    onConsumeCallReminder : () -> Unit = {},
+    onForceDarkStatusBar : (Boolean) -> Unit = {},
     onLargeText : (Boolean) -> Unit = {},
+    onSaveSeniorQuestion : (text : String, byVoice : Boolean) -> Unit = { _, _ -> },
+    onReadNextDose : () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val backStackLifecycleState = backStackEntry?.lifecycle?.currentStateAsState()?.value
     val isSettled = backStackLifecycleState == Lifecycle.State.RESUMED
     val route = backStackEntry?.destination?.route
+    val forceDarkStatusBar = route == Screen.CallReminder.route || route == Screen.ScanCamera.route
+    LaunchedEffect(forceDarkStatusBar) { onForceDarkStatusBar(forceDarkStatusBar) }
     val currentTab = Tab.fromRoute(route)
     val isBaseScreen = currentTab != null && currentTab in settings.profile.tabs
     val showDock = isBaseScreen || route == Screen.Stock.route
     var plusOpen by rememberSaveable { mutableStateOf(false) }
+    var seniorVoiceOpen by rememberSaveable { mutableStateOf(false) }
     val plusBoundsRef = remember { BoundsRef() }
     val context = LocalContext.current
     val hazeState = rememberHazeState()
@@ -183,6 +237,25 @@ fun ULSCareApp(
     LaunchedEffect(route) {
         dockCollapseState.expand()
         Speaker.stop()
+    }
+    LaunchedEffect(settings.profile) {
+        if (settings.profile != Profile.SENIOR) seniorVoiceOpen = false
+    }
+    LaunchedEffect(pendingCallReminder, settings.profile, settings.onboardingDone, isLocked) {
+        val reminder = pendingCallReminder ?: return@LaunchedEffect
+        if (isLocked) return@LaunchedEffect
+        onConsumeCallReminder()
+        if (settings.onboardingDone && settings.profile == Profile.SENIOR) {
+            navController.navigate(
+                Screen.CallReminder.createRoute(
+                    medicationId = reminder.medicationId,
+                    date = reminder.date,
+                    time = reminder.time,
+                )
+            ) {
+                launchSingleTop = true
+            }
+        }
     }
 
     val bgBlur by animateDpAsState(
@@ -290,8 +363,8 @@ fun ULSCareApp(
                                 onGuide = { id -> navController.navigate(Screen.GuideDetail.createRoute(id)) },
                                 onAddMedication = { navController.navigate(Screen.AddEditMedication.createRoute()) },
                             )
-                            Tab.BOXES -> if (settings.profile == Profile.ADULTO) {
-                                BoxesView(
+                            Tab.BOXES -> when (settings.profile) {
+                                Profile.ADULTO -> BoxesView(
                                     settings = settings,
                                     bottomPadding = dockHeight,
                                     onSearch = onSearch,
@@ -308,8 +381,20 @@ fun ULSCareApp(
                                     onStock = { navController.navigate(Screen.Stock.route) },
                                     onDuplicateCheck = { navController.navigate(Screen.Duplicate.route) },
                                 )
-                            } else {
-                                TabView(
+                                Profile.SENIOR -> SeniorBoxesView(
+                                    settings = settings,
+                                    bottomPadding = dockHeight,
+                                    onSearch = onSearch,
+                                    onProfile = onProfile,
+                                    onLargeText = onLargeText,
+                                    onMedicationDetail = { id ->
+                                        navController.navigate(Screen.MedicationDetail.createRoute(id))
+                                    },
+                                    onAddMedication = {
+                                        navController.navigate(Screen.ScanCamera.createRoute(ScanMode.CODE))
+                                    },
+                                )
+                                else -> TabView(
                                     tab = tab,
                                     settings = settings,
                                     bottomPadding = dockHeight,
@@ -318,6 +403,34 @@ fun ULSCareApp(
                                     onLargeText = onLargeText,
                                 )
                             }
+                            Tab.SENIOR_HOME -> SeniorHomeView(
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onLargeText = onLargeText,
+                                onNotTaken = { medId, date, time ->
+                                    navController.navigate(Screen.NotTaken.createRoute(medId, date, time))
+                                },
+                                onOpenBoxes = { navController.goToTab(Tab.BOXES, settings.profile) },
+                                onOpenFalls = { navController.navigate(Screen.Falls.route) },
+                                onOpenCallReminder = { medId, date, time ->
+                                    navController.navigate(Screen.CallReminder.createRoute(medId, date, time))
+                                },
+                                onAddMedication = {
+                                    navController.navigate(Screen.ScanCamera.createRoute(ScanMode.CODE))
+                                },
+                            )
+                            Tab.HELP -> SeniorHelpView(
+                                settings = settings,
+                                bottomPadding = dockHeight,
+                                onSearch = onSearch,
+                                onProfile = onProfile,
+                                onLargeText = onLargeText,
+                                onOpenQuestions = { navController.navigate(Screen.Questions.route) },
+                                onOpenFalls = { navController.navigate(Screen.Falls.route) },
+                                onTestCallReminder = { navController.navigate(Screen.CallReminder.createRoute()) },
+                            )
                             Tab.APPOINTMENTS -> AppointmentsView(
                                 settings = settings,
                                 bottomPadding = dockHeight,
@@ -553,6 +666,39 @@ fun ULSCareApp(
                 composable(route = Screen.Places.route) {
                     PlacesView(onBack = { navController.popBackStack() })
                 }
+                composable(
+                    route = Screen.CallReminder.route,
+                    arguments = listOf(
+                        navArgument("medicationId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                        navArgument("date") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                        navArgument("time") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
+                    enterTransition = { fadeIn(tween(220)) },
+                    popExitTransition = { fadeOut(tween(180)) },
+                ) { entry ->
+                    CallReminderView(
+                        medicationId = entry.arguments?.getString("medicationId"),
+                        date = entry.arguments?.getString("date"),
+                        time = entry.arguments?.getString("time"),
+                        onAnswer = {
+                            navController.popBackStack()
+                            navController.goToTab(Tab.SENIOR_HOME, settings.profile)
+                        },
+                        onDismiss = { navController.popBackStack() },
+                    )
+                }
             }
             }
         }
@@ -560,6 +706,7 @@ fun ULSCareApp(
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
             LocalGlassLiveBlur provides (showDock && isSettled),
+            LocalGlassHighLegibility provides (settings.profile == Profile.SENIOR),
         ) {
             AnimatedVisibility(
                 visible = showDock,
@@ -573,7 +720,13 @@ fun ULSCareApp(
                     onTab = { tab -> navController.goToTab(tab, settings.profile) },
                     showQuestion = settings.profile.hasDockQuestion,
                     questionHints = questionHints,
-                    onQuestion = { Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show() },
+                    onQuestion = {
+                        if (settings.profile == Profile.SENIOR) {
+                            seniorVoiceOpen = true
+                        } else {
+                            Toast.makeText(context, "As perguntas chegam na fase da IA.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     showPlus = settings.profile.hasPlus,
                     showMic = settings.profile == Profile.SENIOR,
                     questionCollapsed = dockCollapseState.collapsed,
@@ -603,6 +756,19 @@ fun ULSCareApp(
                     }
                 }
             )
+            if (seniorVoiceOpen && settings.profile == Profile.SENIOR && showDock) {
+                SeniorVoiceSheet(
+                    title = "Fale comigo, eu ouço",
+                    subtitle = "Diga a sua dúvida para guardar para a próxima consulta, ou ouça a próxima toma.",
+                    onSaveQuestion = { text, byVoice ->
+                        onSaveSeniorQuestion(text, byVoice)
+                        seniorVoiceOpen = false
+                        Toast.makeText(context, "Dúvida guardada para a próxima consulta.", Toast.LENGTH_SHORT).show()
+                    },
+                    onDismiss = { seniorVoiceOpen = false },
+                    onReadNextDose = onReadNextDose,
+                )
+            }
         }
     }
 }
@@ -648,6 +814,16 @@ sealed class Screen(val route : String) {
         fun createRoute(guideId : String) = "guide_detail/${android.net.Uri.encode(guideId)}"
     }
     object Places : Screen("places")
+    object CallReminder : Screen("call_reminder?medicationId={medicationId}&date={date}&time={time}") {
+        fun createRoute(medicationId : String? = null, date : String? = null, time : String? = null) : String {
+            val parts = buildList {
+                if (!medicationId.isNullOrBlank()) add("medicationId=${android.net.Uri.encode(medicationId)}")
+                if (!date.isNullOrBlank()) add("date=${android.net.Uri.encode(date)}")
+                if (!time.isNullOrBlank()) add("time=${android.net.Uri.encode(time)}")
+            }
+            return if (parts.isEmpty()) "call_reminder" else "call_reminder?${parts.joinToString("&")}"
+        }
+    }
 }
 
 // Vai para o início do perfil e limpa a pilha (depois do arranque, de entrar ou de mudar de perfil).

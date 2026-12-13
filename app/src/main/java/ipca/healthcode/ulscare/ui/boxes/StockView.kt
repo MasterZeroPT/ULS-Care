@@ -59,7 +59,10 @@ import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
 import ipca.healthcode.ulscare.ui.components.profileWash
+import ipca.healthcode.ulscare.ui.preview.PreviewFixtures
+import ipca.healthcode.ulscare.ui.preview.UlsLightDarkPreview
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 @Composable
@@ -72,6 +75,28 @@ fun StockView(
 ) {
     val viewModel : StockViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
+
+    StockContent(
+        uiState = uiState,
+        onBack = onBack,
+        onSummary = onSummary,
+        onSearch = onSearch,
+        onMedicationDetail = onMedicationDetail,
+        onAdjustStock = viewModel::adjustStock,
+        bottomPadding = bottomPadding,
+    )
+}
+
+@Composable
+fun StockContent(
+    uiState : StockViewState,
+    onBack : () -> Unit = {},
+    onSummary : () -> Unit = {},
+    onSearch : () -> Unit = {},
+    onMedicationDetail : (String) -> Unit = {},
+    onAdjustStock : (String, Int) -> Unit = { _, _ -> },
+    bottomPadding : Dp = 0.dp,
+) {
     val colors = Uls.colors
     var editing by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -218,7 +243,7 @@ fun StockView(
                         item = item,
                         editing = editing,
                         onClick = if (!editing) ({ onMedicationDetail(item.medication.id) }) else null,
-                        onAdjust = { delta -> viewModel.adjustStock(item.medication.id, delta) }
+                        onAdjust = { delta -> onAdjustStock(item.medication.id, delta) }
                     )
                 }
             }
@@ -368,5 +393,25 @@ private fun StockSparkline(daysLeft : Int?, isLow : Boolean) {
             drawPath(path, color = colors.ink3, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawCircle(color = if (isLow) colors.orange else colors.ink, radius = 3.5.dp.toPx(), center = Offset(72.dp.toPx(), yEnd))
         }
+    }
+}
+
+@UlsLightDarkPreview
+@Composable
+fun StockViewPreview() {
+    ULSCareTheme(settings = PreviewFixtures.adultSettings) {
+        StockContent(
+            uiState = StockViewState(
+                minDays = 6,
+                limitingName = "Metformina",
+                untilDateLabel = "26 nov",
+                items = listOf(
+                    StockItemUi(PreviewFixtures.medications[0], daysLeft = 6, endsDateLabel = "26 nov", isLow = true),
+                    StockItemUi(PreviewFixtures.medications[1], daysLeft = 26, endsDateLabel = "16 dez", isLow = false),
+                    StockItemUi(PreviewFixtures.medications[2], daysLeft = null, endsDateLabel = null, isLow = false),
+                ),
+            ),
+            bottomPadding = 120.dp,
+        )
     }
 }

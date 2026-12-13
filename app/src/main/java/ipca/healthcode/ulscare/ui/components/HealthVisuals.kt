@@ -76,12 +76,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
+import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import ipca.healthcode.ulscare.ui.theme.UlsBoxArtColors
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
@@ -330,15 +333,20 @@ fun MedBoxArt(
             }
         }
         if (strength.isNotBlank()) {
-            Text(
-                text = strength,
-                style = Uls.type.tab.copy(fontSize = (width.value * 0.105f).sp, fontWeight = FontWeight.Bold),
-                color = bandColor,
-                maxLines = 1,
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = width * 0.14f, bottom = height * 0.25f)
-            )
+            ) {
+                FixedTextSize {
+                    Text(
+                        text = strength,
+                        style = Uls.type.tab.copy(fontSize = (width.value * 0.105f).sp, fontWeight = FontWeight.Bold),
+                        color = bandColor,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -800,6 +808,55 @@ fun TrafficLightCard(
                     Text(item.body, style = Uls.type.sub, color = colors.ink2)
                 }
             }
+        }
+    }
+}
+
+@Preview(name = "Anéis e Mostrador", showBackground = true, widthDp = 402)
+@Composable
+fun HealthVisualsPreview() {
+    ULSCareTheme {
+        val colors = Uls.colors
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.bg)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                AdherenceRing(
+                    ratio = 2f / 3f,
+                    valueText = "2",
+                    unitText = "/3",
+                    caption = "Tomas hoje",
+                    startColor = colors.ringGreenStart,
+                    endColor = colors.ringGreenEnd,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                )
+                AdherenceRing(
+                    ratio = 0.91f,
+                    valueText = "91",
+                    unitText = "%",
+                    caption = "Esta semana",
+                    startColor = colors.ringTealStart,
+                    endColor = colors.ringTealEnd,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                )
+                AdherenceRing(
+                    ratio = 6f / 30f,
+                    valueText = "6",
+                    unitText = "d",
+                    caption = "Em casa",
+                    startColor = colors.ringAmberStart,
+                    endColor = colors.ringAmberEnd,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            StockDial(days = 6)
         }
     }
 }
