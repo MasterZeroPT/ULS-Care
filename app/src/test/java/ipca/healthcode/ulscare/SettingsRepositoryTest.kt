@@ -1,47 +1,46 @@
 package ipca.healthcode.ulscare
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
 import ipca.healthcode.ulscare.repositories.SettingsRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
-// As preferências ficam só no telemóvel (DataStore). Aqui usa-se um ficheiro temporário.
+// As preferências ficam só no telemóvel (DataStore). Nos testes JVM usa-se um store em memória
+// para testar as transformações sem bloqueios de renomeação NTFS no Windows.
 class SettingsRepositoryTest {
 
-    @get:Rule
-    val tmp = TemporaryFolder()
+    private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+        private val mutex = Mutex()
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data : Flow<Preferences> = state
 
-    private lateinit var scope : CoroutineScope
+        override suspend fun updateData(transform : suspend (t : Preferences) -> Preferences) : Preferences {
+            return mutex.withLock {
+                val updated = transform(state.value)
+                state.value = updated
+                updated
+            }
+        }
+    }
+
     private lateinit var repository : SettingsRepository
 
     @Before
     fun setUp() {
-        scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val store = PreferenceDataStoreFactory.create(
-            scope = scope,
-            produceFile = { File(tmp.root, "test.preferences_pb") }
-        )
-        repository = SettingsRepository(store)
-    }
-
-    @After
-    fun tearDown() {
-        scope.cancel()
+        repository = SettingsRepository(InMemoryPreferencesDataStore())
     }
 
     @Test

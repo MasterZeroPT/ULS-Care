@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,102 +83,119 @@ fun WelcomeContent(
     val colors = Uls.colors
     val spoken = "Bem-vindo ao ULS-Care. Escolha quem vai usar a app: " +
             Profile.entries.joinToString(", ") { "${it.label}, ${it.description}" } +
-            ". Depois toque em Continuar sem conta. Os dados ficam só neste telemóvel."
+            ". Depois toque em Continuar sem conta."
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Uls.metrics.screenPadding)
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-            SecondaryButton(
-                text = "Ouvir",
-                icon = R.drawable.ph_speaker_high_fill,
-                onClick = { Speaker.speak(spoken) }
-            )
-        }
-        BrandMark(Modifier.fillMaxWidth().padding(top = 8.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Bem-vindo(a)",
-            style = Uls.type.largeTitle,
-            color = colors.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Não precisa de conta. Tudo fica guardado só neste telemóvel.",
-            style = Uls.type.body,
-            color = colors.ink2,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+        val compact = maxHeight < 760.dp
+        val needsScroll = maxHeight < 660.dp || uiState.profile == Profile.CRIANCA || uiState.error != null
+        val brandTop = if (compact) 2.dp else 8.dp
+        val titleGap = if (compact) 6.dp else 12.dp
+        val sectionTop = if (compact) 12.dp else 20.dp
+        val sectionBottom = if (compact) 8.dp else 12.dp
+        val optionGap = if (compact) 7.dp else 10.dp
+        val fieldGap = if (compact) 10.dp else 18.dp
+        val buttonGap = if (compact) 12.dp else 20.dp
 
-        Text(
-            "Quem vai usar a app?",
-            style = Uls.type.headline,
-            color = colors.ink,
-            modifier = Modifier.padding(top = 28.dp, bottom = 12.dp, start = 4.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Profile.entries.forEach { profile ->
-                ProfileOption(
-                    profile = profile,
-                    selected = uiState.profile == profile,
-                    onClick = { onSelectProfile(profile) }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (needsScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = Uls.metrics.screenPadding)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                SecondaryButton(
+                    text = "Ouvir",
+                    icon = R.drawable.ph_speaker_high_fill,
+                    onClick = { Speaker.speak(spoken) }
                 )
             }
-        }
-
-        AnimatedVisibility(uiState.profile == Profile.CRIANCA) {
-            NoticeBox(
-                "Um adulto prepara a app com a criança. A criança não tem conta.",
-                isError = false,
-                modifier = Modifier.padding(top = 12.dp)
+            BrandMark(Modifier.fillMaxWidth().padding(top = brandTop))
+            Spacer(Modifier.height(titleGap))
+            Text(
+                "Bem-vindo(a)",
+                style = Uls.type.largeTitle,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
+
+            Text(
+                "Quem vai usar a app?",
+                style = Uls.type.headline,
+                color = colors.ink,
+                modifier = Modifier.padding(top = sectionTop, bottom = sectionBottom, start = 4.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(optionGap)) {
+                Profile.entries.forEach { profile ->
+                    ProfileOption(
+                        profile = profile,
+                        selected = uiState.profile == profile,
+                        compact = compact,
+                        onClick = { onSelectProfile(profile) }
+                    )
+                }
+            }
+
+            AnimatedVisibility(uiState.profile == Profile.CRIANCA) {
+                NoticeBox(
+                    "Um adulto prepara a app com a criança. A criança não tem conta.",
+                    isError = false,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+
+            Spacer(Modifier.height(fieldGap))
+            UlsTextField(
+                label = "Como quer ser chamado(a)? (opcional)",
+                value = uiState.name,
+                onValueChange = onNameChange,
+                placeholder = "Ex.: D. Maria",
+                imeAction = ImeAction.Done
+            )
+            Text(
+                "Só o primeiro nome ou alcunha.",
+                style = Uls.type.foot,
+                color = colors.ink3,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+            )
+
+            uiState.error?.let {
+                NoticeBox(it, modifier = Modifier.padding(top = 12.dp))
+            }
+
+            if (!needsScroll) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.height(buttonGap))
+            }
+            PrimaryButton(
+                text = "Continuar sem conta (só neste telemóvel)",
+                onClick = onContinue
+            )
+            Spacer(Modifier.height(6.dp))
+            TextButtonLink(
+                text = "Já tenho conta · Entrar",
+                onClick = onLogin,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
         }
-
-        Spacer(Modifier.height(24.dp))
-        UlsTextField(
-            label = "Como quer ser chamado(a)? (opcional)",
-            value = uiState.name,
-            onValueChange = onNameChange,
-            placeholder = "Ex.: D. Maria",
-            imeAction = ImeAction.Done
-        )
-        Text(
-            "Só o primeiro nome ou uma alcunha. Fica neste telemóvel.",
-            style = Uls.type.foot,
-            color = colors.ink3,
-            modifier = Modifier.padding(start = 4.dp, top = 6.dp)
-        )
-
-        uiState.error?.let {
-            NoticeBox(it, modifier = Modifier.padding(top = 16.dp))
-        }
-
-        Spacer(Modifier.height(24.dp))
-        PrimaryButton(
-            text = "Continuar sem conta (só neste telemóvel)",
-            onClick = onContinue
-        )
-        Spacer(Modifier.height(8.dp))
-        TextButtonLink(
-            text = "Já tenho conta · Entrar",
-            onClick = onLogin,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun ProfileOption(profile : Profile, selected : Boolean, onClick : () -> Unit) {
+private fun ProfileOption(
+    profile : Profile,
+    selected : Boolean,
+    compact : Boolean = false,
+    onClick : () -> Unit,
+) {
     val colors = Uls.colors
     val border by animateColorAsState(if (selected) colors.accent else colors.sep, label = "border")
     val icon = when (profile) {
@@ -193,12 +212,12 @@ private fun ProfileOption(profile : Profile, selected : Boolean, onClick : () ->
             .border(if (selected) 2.dp else 1.dp, border, UlsShapes.row)
             .pressable(onClick = onClick, role = Role.RadioButton, pressedScale = 0.98f)
             .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = if (compact) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(if (compact) 38.dp else 44.dp)
                 .clip(UlsShapes.small)
                 .background(if (selected) colors.accent else colors.accentTint),
             contentAlignment = Alignment.Center
@@ -207,7 +226,7 @@ private fun ProfileOption(profile : Profile, selected : Boolean, onClick : () ->
                 painterResource(icon),
                 contentDescription = null,
                 tint = if (selected) colors.onAccent else colors.accent,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(if (compact) 20.dp else 22.dp)
             )
         }
         Spacer(Modifier.width(14.dp))

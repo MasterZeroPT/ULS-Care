@@ -1,5 +1,14 @@
 package ipca.healthcode.ulscare.ui.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,17 +29,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import ipca.healthcode.ulscare.BuildConfig
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.ThemeMode
+import ipca.healthcode.ulscare.reminders.ReminderScheduler
 import ipca.healthcode.ulscare.ui.components.FormScaffold
 import ipca.healthcode.ulscare.ui.components.GlassIconButton
 import ipca.healthcode.ulscare.ui.components.GroupedList
@@ -55,8 +69,23 @@ fun SettingsView(
     val uiState by viewModel.uiState.collectAsState()
     val settings = uiState.settings
     val colors = Uls.colors
+    val context = LocalContext.current
     // o nome é editado aqui e só se grava ao sair do campo / fechar
     var name by remember(settings.name) { mutableStateOf(settings.name) }
+
+    fun hasNotificationPermission() : Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    var notifGranted by remember { mutableStateOf(hasNotificationPermission()) }
+    var exactGranted by remember { mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context)) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifGranted = granted
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notifGranted = hasNotificationPermission()
+        exactGranted = ReminderScheduler.canScheduleExactAlarms(context)
+    }
 
     val close = {
         viewModel.setName(name)
@@ -165,6 +194,31 @@ fun SettingsView(
                 )
             }
             RowDivider(startIndent = 62.dp)
+            ListRow(
+                title = "Avisos de toma",
+                value = if (notifGranted && exactGranted) "Ativos" else "Verificar",
+                subtitle = when {
+                    !notifGranted -> "Toque para permitir notificações"
+                    !exactGranted -> "Alarmes exatos desligados — os avisos podem atrasar"
+                    else -> "Notificações e alarmes exatos ligados"
+                },
+                leading = { SettingsIcon(R.drawable.ph_bell_fill, Color(0xFFFF8A3D)) },
+                onClick = {
+                    if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (!exactGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    } else {
+                        Toast.makeText(context, "Os avisos de medicação estão ativos.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            RowDivider(startIndent = 62.dp)
             if (uiState.accountEmail == null) {
                 ListRow(
                     title = "Criar conta",
@@ -205,6 +259,30 @@ fun SettingsView(
                         "Definições. Perfil ${settings.profile.label}. Pode mudar a letra, a voz, o tema " +
                                 "e reduzir as transparências. A conta só é precisa para partilhar com um cuidador."
                     )
+                }
+            )
+        }
+
+        SectionHeader("Dados de demonstração")
+        GroupedList {
+            ListRow(
+                title = "Repor dados de demonstração",
+                subtitle = "Volta a carregar os dados do Ricardo",
+                leading = { SettingsIcon(R.drawable.ph_arrows_clockwise_bold, Color(0xFF2FB8A0)) },
+                onClick = {
+                    viewModel.resetDemoData()
+                    Toast.makeText(context, "Dados de demonstração repostos.", Toast.LENGTH_SHORT).show()
+                }
+            )
+            RowDivider(startIndent = 62.dp)
+            ListRow(
+                title = "Limpar dados",
+                subtitle = "Apaga caixas, tomas e consultas deste telemóvel",
+                titleColor = colors.red,
+                leading = { SettingsIcon(R.drawable.ph_x_bold, Color(0xFFEF4444)) },
+                onClick = {
+                    viewModel.clearAllData()
+                    Toast.makeText(context, "Dados locais apagados.", Toast.LENGTH_SHORT).show()
                 }
             )
         }

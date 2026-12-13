@@ -1,57 +1,77 @@
 @startuml
 !include estilo.iuml
 set separator none
-title Organização do código — MVVM com Jetpack Compose
+title Organização do código — MVVM + Repositórios Hilt + Room (PDM2627)
 top to bottom direction
 skinparam nodesep 35
 skinparam ranksep 55
 skinparam linetype polyline
 
 class MainActivity {
-  Scaffold + NavHost
+  NavHost + Doca + LockView
 }
 abstract class Screen <<sealed>>
 
 package "Vistas (Composable)" {
-  class MedicationsView
-  class AddMedicationView
-  class MedicationDetailView
+  class TodayView
+  class BoxesView
+  class AppointmentsView
+  class GuidesView
 }
 
-package "ViewModels (StateFlow)" {
-  class MedicationsViewModel
-  class AddMedicationViewModel {
-    readPhoto(bitmap)
-    save() / saveAnyway() / saveDoubt()
-  }
-  class MedicationDetailViewModel {
-    register(time, status)
-    explain()
-  }
+package "ViewModels (@HiltViewModel · StateFlow)" {
+  class TodayViewModel
+  class BoxesViewModel
+  class AddEditMedicationViewModel
+  class DuplicateWarningViewModel
+  class AppointmentsViewModel
+  class GuidesViewModel
 }
 
-package "Serviços" {
-  class FirestoreHelpers <<funções>> {
-    registerIntake() · addQuestion()
-    nextDose()
-  }
-  class "ML Kit\nOCR + Barcode" as MLKit <<local>>
-  class ReminderScheduler <<object>>
+package "Repositórios e Base Local" {
+  class MedicationRepository
+  class IntakeRepository
+  class AppointmentRepository
+  class QuestionRepository
+  class SettingsRepository
+  class AppDatabase <<Room>>
+}
+
+package "Alarmes e Sistema" {
+  class ReminderSync <<interface>>
+  class ReminderScheduler
   class ReminderReceiver <<BroadcastReceiver>>
+  class BootReceiver <<BroadcastReceiver>>
 }
 
 MainActivity --> Screen
-MedicationsView --> MedicationsViewModel
-AddMedicationView --> AddMedicationViewModel
-MedicationDetailView --> MedicationDetailViewModel
+TodayView --> TodayViewModel
+BoxesView --> BoxesViewModel
+AppointmentsView --> AppointmentsViewModel
+GuidesView --> GuidesViewModel
 
-MedicationsViewModel --> ReminderScheduler
+TodayViewModel --> IntakeRepository
+TodayViewModel --> MedicationRepository
+TodayViewModel --> AppointmentRepository
+BoxesViewModel --> MedicationRepository
+AddEditMedicationViewModel --> MedicationRepository
+DuplicateWarningViewModel --> MedicationRepository
+DuplicateWarningViewModel --> QuestionRepository
+AppointmentsViewModel --> AppointmentRepository
+
+MedicationRepository --> AppDatabase
+IntakeRepository --> AppDatabase
+AppointmentRepository --> AppDatabase
+QuestionRepository --> AppDatabase
+MedicationRepository --> ReminderSync
+IntakeRepository --> ReminderSync
+ReminderScheduler ..|> ReminderSync
 ReminderScheduler ..> ReminderReceiver : AlarmManager
-AddMedicationViewModel --> MLKit
-MedicationDetailViewModel --> FirestoreHelpers
+ReminderReceiver --> IntakeRepository
+BootReceiver --> ReminderSync
 
 legend bottom
-  Os restantes ecrãs (home, care, learn, caregiver, login, settings) seguem o mesmo padrão View + ViewModel + estado
-  e usam FirestoreHelpers. Componentes comuns: MyTopBar, MyBottomBar, MenuRow. Voz: object Speaker (TextToSpeech pt-PT).
+  Cada ecrã usa Uls.colors/type/metrics e ui/components/ (FormScaffold, ScreenHeader, UlsCard, GlassDock).
+  Voz: object Speaker (TextToSpeech PT-PT). Câmara/OCR (Fase 2) e IA MedGemma (Fase 3) ligam-se aos repositórios.
 endlegend
 @enduml

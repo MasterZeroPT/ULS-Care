@@ -16,7 +16,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ipca.healthcode.ulscare.R
-import ipca.healthcode.ulscare.Speaker
 import ipca.healthcode.ulscare.greeting
 import ipca.healthcode.ulscare.models.Profile
 import ipca.healthcode.ulscare.models.Tab
@@ -26,14 +25,16 @@ import ipca.healthcode.ulscare.ui.components.EmptyState
 import ipca.healthcode.ulscare.ui.components.GlassPill
 import ipca.healthcode.ulscare.ui.components.LargeTitle
 import ipca.healthcode.ulscare.ui.components.ScreenHeader
+import ipca.healthcode.ulscare.ui.components.SpeakPill
+import ipca.healthcode.ulscare.ui.components.TrackDockScroll
 import ipca.healthcode.ulscare.ui.components.profileWash
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
 import java.util.Date
 
-// Base de cada separador. Nesta fase mostra o cabeçalho, o título e o que vai lá aparecer;
-// o conteúdo de cada ecrã chega nas fases seguintes.
+// Base dos separadores das fases futuras (Sénior, Criança e Cuidador).
+// Mostra o cabeçalho, o título e o estado vazio até à respetiva fase (Fases 4–6).
 @Composable
 fun TabView(
     tab : Tab,
@@ -44,12 +45,14 @@ fun TabView(
     onLargeText : (Boolean) -> Unit = {},
 ) {
     val content = tabContent(tab, settings)
+    val scrollState = rememberScrollState()
+    TrackDockScroll(scrollState)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Uls.colors.bg)
             .profileWash()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
     ) {
         ScreenHeader(
             eyebrow = "Hoje",
@@ -68,10 +71,8 @@ fun TabView(
                         .padding(top = 0.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GlassPill(
-                        text = "Ouvir",
-                        icon = R.drawable.ph_speaker_high_fill,
-                        onClick = { Speaker.speak("${content.title} ${content.emptyTitle}. ${content.emptyText}") }
+                    SpeakPill(
+                        speechText = "${content.title} ${content.emptyTitle}. ${content.emptyText}",
                     )
                     GlassPill(
                         text = "Letra maior",

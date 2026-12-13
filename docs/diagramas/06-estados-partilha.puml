@@ -1,24 +1,28 @@
-@startuml
+@startuml 06-estados-partilha
 !include estilo.iuml
-title Diagrama de Estados — Autorização de Acompanhamento (CareLink)
+title Diagrama de Estados: Autorização de Acompanhamento (CareLink)
 left to right direction
 skinparam nodesep 45
 skinparam ranksep 70
 
-state "Pendente" as P : PENDENTE
+state "Código QR / PIN ativo" as Q : PAIRING (5 min)\nQR ou PIN de 6 dígitos
+state "Pendente" as P : PENDENTE\naguarda confirmação
 state "Ativa" as A : ATIVA\nacesso conforme permissões
-state "Recusada" as R : RECUSADA
+state "Recusada / Expirada" as R : RECUSADA / EXPIRADA
 state "Terminada" as T : REVOGADA\nacessos bloqueados
 
-[*] --> P : utente envia convite
-P --> A : cuidador aceita
-P --> R : cuidador recusa
+[*] --> Q : utente gera QR / PIN\n+ escolhe permissões
+Q --> R : expira (5 min)
+Q --> P : cuidador lê QR\nou introduz PIN
+P --> A : ligação confirmada
+P --> R : recusa
 A --> T : utente termina\n[confirmação]
 R --> [*]
 T --> [*]
 
-note bottom of P
-  Depois de RECUSADA ou REVOGADA, o utente
-  pode enviar um novo convite (novo ciclo).
+note bottom of Q
+  Sem troca manual de emails.
+  Depois de EXPIRADA, RECUSADA ou REVOGADA,
+  o utente gera novo QR / PIN temporário.
 end note
 @enduml

@@ -1,6 +1,6 @@
 @startuml uc-01-medicacao
 !include estilo.iuml
-title UC1 — Adicionar caixa ou receita e obter explicação
+title UC1: Adicionar caixa ou receita e obter explicação
 left to right direction
 skinparam nodesep 25
 skinparam ranksep 70
@@ -9,7 +9,7 @@ actor "Utente" as U
 actor "Infomed /\nInfarmed" as INF
 actor "Serviço de IA\n(LLM)" as IA
 
-rectangle "ULS Care" {
+rectangle "ULS-Care" {
   usecase "Adicionar caixa ou receita" as UC1
   usecase "Ler DataMatrix / EAN-13\nou OCR local" as A
   usecase "Anonimizar texto\nlocalmente" as B
@@ -35,14 +35,14 @@ G -- IA
 
 @startuml uc-02-lembretes
 !include estilo.iuml
-title UC2 — Responder ao lembrete e registar a toma
+title UC2: Responder ao lembrete e registar a toma
 left to right direction
 skinparam nodesep 30
 skinparam ranksep 60
 
 actor "Utente" as U
 
-rectangle "ULS Care" {
+rectangle "ULS-Care" {
   usecase "Responder ao lembrete\ne registar a toma" as UC2
   usecase "Adiar 20 minutos" as A
   usecase "Registar dúvida\nsobre a toma" as B
@@ -55,7 +55,7 @@ B .up.> UC2 : <<extend>>
 
 @startuml uc-03-cuidador
 !include estilo.iuml
-title UC3 — Acompanhamento autorizado pelo cuidador
+title UC3: Acompanhamento autorizado pelo cuidador (QR / PIN)
 left to right direction
 skinparam nodesep 30
 skinparam ranksep 70
@@ -63,10 +63,10 @@ skinparam ranksep 70
 actor "Utente" as U
 actor "Cuidador\nautorizado" as C
 
-rectangle "ULS Care" {
-  usecase "Convidar cuidador e\ndefinir permissões" as A
+rectangle "ULS-Care" {
+  usecase "Gerar código QR / PIN (5 min)\ne definir permissões" as A
   usecase "Terminar partilha" as B
-  usecase "Aceitar ou\nrecusar convite" as D
+  usecase "Ler QR ou introduzir PIN\ne aceitar partilha" as D
   usecase "Consultar caixas e registar\ntoma assistida" as E
   usecase "Verificar permissão\nativa" as F
 }

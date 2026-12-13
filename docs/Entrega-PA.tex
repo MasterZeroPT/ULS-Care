@@ -1,0 +1,648 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[portuguese]{babel}
+\addto\captionsportuguese{\renewcommand{\contentsname}{Índice}}
+\usepackage{fontspec}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.4cm,right=2.4cm,headheight=14pt]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage[hidelinks,unicode]{hyperref}
+
+% ============================================================================
+% ESTILO ACADÉMICO SÓBRIO
+% ============================================================================
+\definecolor{ink}{HTML}{1A1A1A}
+\definecolor{accent}{HTML}{103F41}
+\definecolor{muted}{HTML}{555555}
+\definecolor{rulegray}{HTML}{CCCCCC}
+\definecolor{thead}{HTML}{F3F5F5}
+
+\color{ink}
+\setstretch{1.18}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6.5pt}
+\setlength{\emergencystretch}{1.8em}
+
+\renewcommand{\thesection}{\arabic{section}.}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+\renewcommand{\thesubsubsection}{\arabic{section}.\arabic{subsection}.\arabic{subsubsection}}
+
+\titleformat{\section}
+  {\Large\bfseries\color{accent}}
+  {\thesection}{0.55em}{}[\vspace{2pt}{\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{20pt}{10pt}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{ink}}
+  {\thesubsection}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{6pt}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{accent}}
+  {\thesubsubsection}{0.55em}{}
+\titlespacing*{\subsubsection}{0pt}{10pt}{4pt}
+
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforesecskip}{4pt}
+\setlength{\cftsecnumwidth}{2.2em}
+\setlength{\cftsubsecnumwidth}{2.8em}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=3pt,topsep=4pt}
+
+\renewcommand{\arraystretch}{1.28}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\captionsetup{
+  font={small},
+  labelfont={bf,color=ink},
+  textfont={it,color=muted},
+  justification=centering,
+  skip=6pt
+}
+
+\newcommand{\code}[1]{{\ttfamily\small #1}}
+
+\newcommand{\diagfig}[4][0.95\textwidth]{%
+  \begin{figure}[H]
+    \centering
+    \setlength{\fboxsep}{4pt}%
+    \setlength{\fboxrule}{0.4pt}%
+    \fcolorbox{rulegray}{white}{%
+      \includegraphics[width=#1,height=#2,keepaspectratio]{diagramas/png/#3}%
+    }
+    \caption{#4}
+  \end{figure}
+}
+
+\newcommand{\mockcell}[2]{%
+  \begin{minipage}[t]{0.232\textwidth}
+    \centering
+    \setlength{\fboxsep}{0pt}%
+    \setlength{\fboxrule}{0.4pt}%
+    \fcolorbox{rulegray}{white}{\includegraphics[width=\dimexpr\linewidth-0.8pt\relax]{mockups/#1}}\\[4pt]
+    {\footnotesize\textit{\color{muted}#2}}
+  \end{minipage}%
+}
+
+\hypersetup{
+  pdftitle={ULS-Care: Relatório Técnico de Projeto Aplicado},
+  pdfauthor={HealthCode, Grupo 12, UPCA},
+  pdfsubject={Literacia em Saúde e Segurança do Doente (ULSBE)}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\color{muted}ULS-Care: Relatório Técnico de Projeto Aplicado}
+\fancyhead[R]{\footnotesize\color{muted}HealthCode · Grupo 12 · UPCA}
+\fancyfoot[L]{\footnotesize\color{muted}Parceria Clínica: ULS Barcelos/Esposende, E.P.E. (ULSBE)}
+\fancyfoot[R]{\footnotesize\color{muted}Página \thepage\ de \pageref{LastPage}}
+
+% ============================================================================
+\begin{document}
+% ============================================================================
+
+% ----------------------------------------------------------------------------
+% CAPA
+% ----------------------------------------------------------------------------
+\begin{titlepage}
+  \thispagestyle{empty}
+  \noindent
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l r @{}}
+    \includegraphics[height=1.55cm]{logos/upca-logo.png} &
+    \includegraphics[height=1.55cm]{logos/est-logo.png}
+  \end{tabular*}
+
+  \vspace{0.5cm}
+  {\color{rulegray}\hrule height 0.6pt}
+  \vspace{1.2cm}
+
+  \begin{center}
+    {\normalsize\textsc{Universidade Politécnica do Cávado e do Ave}}\\[3pt]
+    {\normalsize\textsc{Escola Superior de Tecnologia}}\\[6pt]
+    {\small\color{muted}Licenciatura em Engenharia de Sistemas Informáticos · 3.º Ano}
+
+    \vspace{2.4cm}
+
+    {\Huge\bfseries\color{accent} ULS-Care}\\[12pt]
+    {\Large\bfseries Análise, Desenho, Arquitetura e Implementação}\\[10pt]
+    {\normalsize\color{muted}
+      Aplicação móvel de literacia em saúde e segurança do doente,\\
+      desenvolvida em parceria com a Unidade Local de Saúde de Barcelos/Esposende, E.P.E. (ULSBE)
+    }
+
+    \vspace{1.2cm}
+    {\color{accent}\rule{0.35\textwidth}{0.8pt}}
+    \vspace{1.5cm}
+  \end{center}
+
+  \noindent
+  \begin{minipage}[t]{0.50\textwidth}
+    {\small\bfseries\color{accent}\textsc{Grupo 12 (HealthCode)}}\\[6pt]
+    \begin{tabular}{@{} l @{\hspace{10pt}} r @{}}
+      \small Afonso Teixeira Ferreira & \small\color{muted} 27981 \\
+      \small Alexandre Magalhães Martins Machado & \small\color{muted} 31499 \\
+      \small Pedro Filipe Martins Andrade & \small\color{muted} 31497 \\
+      \small Rodrigo Henrique Silva Pinheiro & \small\color{muted} 31502 \\
+    \end{tabular}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.46\textwidth}
+    {\small\bfseries\color{accent}\textsc{Unidades Curriculares e Docentes}}\\[6pt]
+    \small
+    \textbf{Projeto Aplicado}\\
+    Patrícia Isabel Sousa Trindade Silva Leite\\[5pt]
+    \textbf{Programação de Dispositivos Móveis}\\
+    Lourenço Miguel Araújo Gomes\\[5pt]
+    \textbf{Inteligência Artificial}\\
+    Joaquim Gonçalves Pereira da Silva
+  \end{minipage}
+
+  \vfill
+
+  \begin{center}
+    {\color{rulegray}\hrule height 0.5pt}
+    \vspace{8pt}
+    {\small\color{muted}Barcelos · Ano Letivo 2026/2027}
+  \end{center}
+\end{titlepage}
+
+% ----------------------------------------------------------------------------
+% ÍNDICE
+% ----------------------------------------------------------------------------
+\pagenumbering{roman}
+\setcounter{page}{1}
+\pagestyle{plain}
+\tableofcontents
+\clearpage
+
+% ----------------------------------------------------------------------------
+% CORPO DO RELATÓRIO
+% ----------------------------------------------------------------------------
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\pagestyle{fancy}
+
+% ============================================================================
+\section{Introdução e Enquadramento}
+% ============================================================================
+
+O presente relatório técnico documenta a análise, o desenho, a arquitetura e a implementação da aplicação móvel \textbf{ULS-Care}, dando continuidade à \emph{Proposta de Sistema} onde foram estabelecidos o problema, os \emph{stakeholders}, as personas prioritárias (D.~Maria, de 78 anos, e a cuidadora Ana, de 50 anos), os requisitos funcionais (\code{RF01} a \code{RF28}) e não funcionais (\code{RNF01} a \code{RNF15}), o cronograma e os indicadores de impacto na literacia.
+
+A aplicação ULS-Care responde a uma necessidade real da Unidade Local de Saúde de Barcelos/Esposende, E.P.E. (ULSBE): reforçar a literacia em saúde e a segurança do doente numa população com elevada proporção de idosos polimedicados e com baixa literacia digital. Este enquadramento baseia-se no estudo nacional HLS-EU-PT (Pedro et~al., 2016), segundo o qual 61\% dos portugueses inquiridos apresentam níveis problemáticos ou inadequados de literacia em saúde, no Objetivo Estratégico~4 (SO4) do Plano de Ação Global da Organização Mundial da Saúde (2021--2030), dedicado ao envolvimento de doentes e famílias, e no Plano Nacional para a Segurança dos Doentes 2021--2026 (PNSD) da Direção-Geral da Saúde.
+
+O Produto Mínimo Viável (MVP) foi desenhado para funcionar integralmente no dispositivo do utente, cumprindo a restrição da versão~1 da ULSBE relativa à não recolha de dados pessoais de saúde. O acompanhamento remoto pelo cuidador (\code{D01}) é tratado como uma extensão opcional: no protótipo académico é demonstrado exclusivamente com perfis fictícios, ficando a sua ativação em ambiente real sujeita à aprovação da ULSBE e do Encarregado de Proteção de Dados (EPD). Do ponto de vista de acessibilidade, a interface adota metas concretas e verificáveis: alvos de toque de pelo menos $48\,\text{dp}$ (e $64\,\text{dp}$ no Modo Sénior), ampliação de letra até $200\%$, contraste mínimo de $4{,}5{:}1$ ($7{:}1$ no Modo Sénior) e leitura em voz alta em português europeu (\code{pt-PT}).
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{L{5.6cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Componente do relatório} & \textbf{Localização} \\
+    \midrule
+    Validação com enfermeiros e conteúdos da ULSBE & Secção~2 (parecer clínico, e-book oficial da ULSBE e questões em aberto) \\
+    Casos de uso principais & Secção~3 (especificação e diagramas de UC1, UC2 e UC3) \\
+    Modelo de classes & Secção~4 (modelo de domínio e organização MVVM da aplicação Android) \\
+    Diagramas de estados & Secção~5 (ciclos de vida de toma, caixa e autorização do cuidador) \\
+    Diagramas de sequência & Secção~6 (11 diagramas de sequência correspondentes aos ecrãs da app) \\
+    Arquitetura funcional, IA e RGPD & Secção~7 (arquitetura em 4 camadas, processamento local, Infomed e MedGemma 27B) \\
+    Mockups da aplicação & Secção~8 (ecrãs dos quatro perfis: Sénior, Adulto, Cuidador e Criança) \\
+    Implementação e estado atual & Secção~9 (configuração, rastreabilidade de código e estado de desenvolvimento) \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Organização geral do relatório técnico.}
+\end{table}
+
+% ============================================================================
+\section{Validação com os Enfermeiros da ULSBE e Conteúdos Clínicos}
+% ============================================================================
+
+Durante a sessão de apresentação dos protótipos interativos aos enfermeiros da ULSBE, foram analisados os fluxos previstos para os quatro perfis da aplicação: Sénior (D.~Maria, 78 anos), Adulto (Ricardo, 38 anos), Criança (Leonor, 5 anos) e Cuidador (Ana, 50 anos). A equipa de enfermagem validou o conceito geral e sugeriu três melhorias prioritárias:
+
+\begin{enumerate}
+  \item \textbf{Vídeos explicativos no primeiro acesso (\emph{onboarding} por perfil):} apresentar um vídeo curto adaptado a cada perfil (Sénior, Adulto, Criança e Cuidador), facilitando a compreensão inicial sem obrigar a ler texto extenso.
+  \item \textbf{Simplificação visual:} reduzir a densidade de informação em cada ecrã e manter uma estrutura mais limpa e uniforme entre os diferentes perfis.
+  \item \textbf{Recompensas para a área infantil:} substituir o modelo baseado apenas em medalhas por uma coleção de bonecos ou brinquedos virtuais que a criança desbloqueia à medida que completa cada missão educativa.
+\end{enumerate}
+
+\subsection{Síntese do parecer clínico e decisões de desenho}
+
+\small
+\begin{longtable}{L{4.5cm} L{7.4cm} L{2.8cm}}
+  \toprule
+  \rowcolor{thead}\textbf{Observação na sessão} & \textbf{Resposta no desenho da aplicação} & \textbf{Impacto} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{thead}\textbf{Observação na sessão} & \textbf{Resposta no desenho da aplicação} & \textbf{Impacto} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Vídeos explicativos no início, adaptados ao perfil. & Módulo \code{OnboardingVideo} indexado por \code{ProfileType}, com reprodução no primeiro arranque e acesso posterior nas Definições (previsto para a segunda iteração com conteúdos da ULSBE). & Modelo de dados; Arquitetura \\
+  \midrule
+  Interface menos carregada e mais consistente entre perfis. & Menor número de cartões por ecrã, listas uniformes com ícone e seta (\code{MenuRow}), paleta institucional de alto contraste fixa e hierarquia consistente. & Tema visual; Mockups \\
+  \midrule
+  Coleção de bonecos ou brinquedos virtuais para crianças. & Entidade \code{ChildReward} para desbloqueio de brinquedos virtuais após cada missão pediátrica, mantendo os conteúdos infantis estáticos e validados clinicamente. & Modelo de dados; Área infantil \\
+  \midrule
+  Dúvida sobre o contacto de apoio apresentado («é o contacto do filho?»). & Fluxo de cuidador explícito: o utente escolhe as permissões e gera um código QR ou PIN temporário de 6 dígitos (válido por 5 minutos, sem troca manual de emails) para o cuidador confirmar a ligação (Extensão \code{D01}). & Apoiar quem cuida; UC3 \\
+  \midrule
+  Adaptação da interface consoante o perfil. & Base clínica comum para todos; a apresentação adapta-se ao perfil e às preferências, com acesso permanente aos botões «A+» (ampliação até 200\%) e «Ouvir este ecrã» (\code{pt-PT}). & Barra superior; Definições \\
+  \midrule
+  Excesso de informação transmitida de uma só vez na consulta ou alta. & Apresentação progressiva com um assunto principal por ecrã: cartão único da próxima toma no Início, perguntas individuais e lições breves. & Início; Consulta; Aprender \\
+  \midrule
+  Necessidade de levar suplementos e chás na lista para a consulta. & O registo aceita medicamentos, suplementos e chás; a função de resumo exporta a lista completa da pessoa. & As minhas caixas \\
+  \midrule
+  Confusão entre embalagens de marcas diferentes com o mesmo fármaco. & Verificação automática de princípio ativo repetido ao guardar uma caixa, oferecendo guardar uma dúvida para a consulta sem nunca mandar suspender a toma. & Adicionar caixa; UC1 \\
+  \midrule
+  Erros na leitura fotográfica de caixas ou receitas. & Leitura local por código DataMatrix/EAN-13 (Plano~A) e OCR local (Plano~B), sempre com ecrã obrigatório de confirmação humana e opção manual. & Adicionar caixa; Secção~7 \\
+  \midrule
+  Orientação a apresentar quando o utente esquece uma toma. & A opção «Ainda não» mostra a orientação confirmada na página~26 do e-book da ULSBE: não dobrar a dose sem indicação e, em caso de dúvida, contactar o SNS~24. & Início; UC2 \\
+  \midrule
+  Lembrete percetível mesmo com o telemóvel em silêncio. & Notificação de alta prioridade com som, luz, «Já tomei» e «Adiar 20 min» na v1; ecrã de chamada assistiva previsto na v2. & Notificação; UC2 \\
+\end{longtable}
+\normalsize
+
+\subsection{Fonte oficial dos conteúdos: E-book de Literacia em Saúde da ULSBE}
+
+A ULSBE indicou que os textos informativos e as instruções da aplicação devem seguir os conteúdos publicados na sua página oficial de \href{https://www.ulsbe.min-saude.pt/2025/08/07/literacia-em-saude/}{Literacia em Saúde}, promovida pela Comissão de Qualidade e Segurança do Doente. Essa página disponibiliza o \emph{E-book «Guia Prático para Melhorar a Sua Saúde»}, composto por 14 capítulos escritos por profissionais da ULSBE (enfermeiros, técnicos de farmácia e de saúde ambiental).
+
+A integração destes conteúdos na ULS-Care segue quatro regras editoriais:
+\begin{enumerate}
+  \item Toda a informação clínica da aplicação (lições, listas de verificação, instruções de segurança e orientação para toma esquecida) deriva destes 14 capítulos ou carece de validação da Comissão de Qualidade e Segurança do Doente.
+  \item Os textos são adaptados para leitura móvel e síntese de voz em português europeu (frases curtas e passos claros), preservando integralmente o sentido clínico original. A Inteligência Artificial nunca gera informação clínica de raiz.
+  \item Cada módulo educativo identifica a respetiva fonte (capítulo e data) e disponibiliza acesso ao guia oficial completo.
+  \item Qualquer conteúdo sem capítulo correspondente no e-book (como a lição de higiene das mãos) permanece assinalado como pendente de validação antes de publicação.
+\end{enumerate}
+
+\small
+\begin{longtable}{L{4.2cm} L{8.6cm} L{1.9cm}}
+  \toprule
+  \rowcolor{thead}\textbf{Capítulo do e-book} & \textbf{Aplicação na ULS-Care} & \textbf{Fase} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \rowcolor{thead}\textbf{Capítulo do e-book} & \textbf{Aplicação na ULS-Care} & \textbf{Fase} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Segurança do Medicamento & Lição «Medicamentos em segurança»; lista completa para a consulta (medicamentos, suplementos e chás); regras de armazenamento, toma com água, entrega na farmácia, uso de antibióticos e regra de toma esquecida (p.~26). & v1 \\
+  \midrule
+  Prevenção de Quedas & Lição «Evitar quedas» e lista de verificação «Casa Segura» (iluminação noturna, tapetes, escadas, casa de banho, calçado fechado, levante lento em 3 passos) e atuação segura após uma queda. & v1 \\
+  \midrule
+  Segurança do Doente & Lição «Identificar-me em segurança» (verificação de dois dados: nome completo e data de nascimento ou número de utente); referência ao sistema NOTIFICA da DGS e participação durante o internamento. & v1 \\
+  \midrule
+  Quando devo ir à Urgência? & Ecrã «Preciso de ajuda»: ligação ao SNS~24 (808 24 24 24) para situações não emergentes, 112 em risco de vida e sinais de alerta no adulto e na criança. & v1 \\
+  \midrule
+  Consulta Externa & Ecrã «Preparar a consulta»: contactos do Hospital de Santa Maria Maior de Barcelos (\code{253 090 719} e \code{consultasec@ulsbe.min-saude.pt}), circuito hospitalar, preparação de exames e administração de gotas ou sprays. & v1 \\
+  \midrule
+  Envelhecimento e Comunicação & Base do Modo Sénior e do Modo Cuidador: frases curtas sem infantilizar, uma instrução de cada vez, escuta ativa e estimulação cognitiva diária. & v1 / v2 \\
+  \midrule
+  Doente Cirúrgico e Primeiros Socorros & Guia de Cirurgia de Ambulatório (consentimento informado, lista de verificação cirúrgica e cuidados nas primeiras 24 horas) e guias rápidos de apoio ao 112 (suporte básico de vida, posição lateral de segurança, engasgamento, queimaduras e hemorragias). & v2 \\
+  \midrule
+  Úlceras por Pressão, HBPM, Reabilitação Respiratória e Testamento Vital & Conteúdos para o Modo Cuidador e apoio pós-alta (reposicionamento de 3 em 3 horas, técnica subcutânea de HBPM sem dobrar dose, exercícios respiratórios e registo DAV/RENTEV). & v2 \\
+  \midrule
+  Vacinação e Gravidez e Pós-Parto & Remetidos para fases posteriores, com ligação direta aos capítulos oficiais. O capítulo de gravidez serve de base caso venha a incluir-se um perfil materno. & Backlog \\
+\end{longtable}
+\normalsize
+
+Na página~26 do capítulo \emph{Segurança do Medicamento}, confirma-se a regra exata para toma esquecida: consultar a bula ou um profissional de saúde e «continuar a utilizar os medicamentos no horário previsto, sem dobrar a dose». De igual modo, o capítulo \emph{Envelhecimento e Comunicação} fundamenta clinicamente a escolha de frases curtas e linguagem respeitosa no Modo Sénior.
+
+\subsection{Pontos pendentes de validação institucional com a ULSBE}
+
+Para encerrar os requisitos clínicos antes de uma futura colocação em produção, mantêm-se nove pontos em aberto para decisão conjunta com a equipa de enfermagem e o EPD da ULSBE:
+\begin{enumerate}
+  \item Suficiência dos quatro perfis atuais (Sénior, Adulto, Criança e Cuidador) ou criação de perfis adicionais, como o perfil de grávida.
+  \item Definição da entidade que aprova formalmente cada lição adaptada para formato móvel e áudio \code{pt-PT} (Comissão de Qualidade e Segurança do Doente, autores de cada capítulo ou ambos).
+  \item Aprovação final do texto curto de orientação perante toma esquecida e dos critérios de encaminhamento para o SNS~24.
+  \item Campos obrigatórios e formato preferencial do resumo para a consulta (visualização no ecrã, PDF ou código QR).
+  \item Lista oficial atualizada dos contactos do Gabinete do Cidadão e dos restantes serviços da ULSBE.
+  \item Ordem final de prioridade dos 14 capítulos do e-book na versão de lançamento.
+  \item Inclusão ou exclusão da funcionalidade de comparação de embalagens no momento da compra na farmácia.
+  \item Procedimento institucional para gestão de acesso do cuidador em casos de incapacidade do titular (Extensão \code{D01}).
+  \item Faixa etária exata da área infantil e validação do catálogo de bonecos virtuais em contexto pediátrico.
+\end{enumerate}
+
+% ============================================================================
+\section{Casos de Uso Principais}
+% ============================================================================
+
+O núcleo operacional da ULS-Care organiza-se em três grupos de casos de uso que respondem diretamente às prioridades definidas com a ULSBE: registo seguro da medicação e explicação acessível (\code{UC1}), lembretes e registo de tomas (\code{UC2}) e acompanhamento autorizado pelo cuidador (\code{UC3}, correspondente à Extensão opcional \code{D01}). Face à lista global da \emph{Proposta de Sistema}, \code{UC1} agrega \code{CU05}, \code{CU06}, \code{CU16} e \code{CU17}; \code{UC2} corresponde a \code{CU07}; e \code{UC3} agrega \code{CU09} a \code{CU13}.
+
+Para facilitar a leitura, os diagramas de casos de uso apresentam-se separados por grupo. O agendamento de lembretes surge incluído (\code{<<include>>}) no registo da caixa ou receita, a revogação da partilha é associada diretamente ao Utente titular, e os sistemas externos (Infomed/Infarmed e Serviço de IA) intervêm apenas após o passo obrigatório de anonimização local.
+
+\diagfig[0.92\textwidth]{0.38\textheight}{uc-01-medicacao.png}{UC1: Adicionar caixa ou receita e obter explicação.}
+\diagfig[0.72\textwidth]{0.30\textheight}{uc-02-lembretes.png}{UC2: Responder ao lembrete e registar a toma.}
+\diagfig[0.72\textwidth]{0.30\textheight}{uc-03-cuidador.png}{UC3: Acompanhamento autorizado pelo cuidador (Extensão D01).}
+
+\subsection{UC1: Adicionar uma caixa ou receita (medicamento, suplemento ou chá)}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.5cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Campo} & \textbf{Especificação} \\
+    \midrule
+    Ator principal & Utente (ou cuidador a auxiliar no dispositivo do utente). \\
+    Atores secundários & Infomed / Infarmed (dados oficiais da embalagem); Serviço de IA/LLM (estruturação de receita anonimizada). \\
+    Objetivo & Registar tudo o que o utente toma (medicamentos, suplementos e chás) com posologia e horários, ativando lembretes e alimentando a lista para a consulta. \\
+    Pré-condições & Aplicação aberta em modo local (MVP) ou sessão autenticada (Extensão \code{D01}). \\
+    Fluxo principal & 1. O utente seleciona «Adicionar caixa». 2. Opcionalmente aponta a câmara à embalagem ou receita: o sistema tenta primeiro ler o código DataMatrix UE ou EAN-13 (Plano~A) e consulta o Infomed; na ausência de código (receitas, chás ou suplementos), executa OCR local (Plano~B) e corre o filtro local de anonimização PII antes de estruturar o excerto em JSON. 3. Surge obrigatoriamente o ecrã de revisão («Confirme se os dados lidos correspondem à sua receita»), onde o utente confirma ou corrige nome, princípio ativo, dose, indicações e horários. 4. Toca em «Guardar». 5. O sistema valida os campos e verifica caixas ativas com o mesmo princípio ativo. 6. Sem duplicação, guarda os dados e agenda os lembretes diários. \\
+    Fluxos alternativos & 2a. Falha na leitura: permite introdução manual imediata. 5a. Campos inválidos: assinala o erro sem sair do ecrã. 5b. Princípio ativo duplicado: exibe o aviso «Estas duas caixas têm o mesmo princípio ativo registado», permitindo «Guardar dúvida para a consulta» ou «Guardar a caixa na mesma». 6a. Sem rede: guarda localmente e sincroniza depois (quando a Extensão \code{D01} está ativa). \\
+    Pós-condições & Caixa guardada em estado \code{ATIVO} com lembretes agendados, ou dúvida registada para a consulta. \\
+    Regras clínicas e RGPD & A fotografia original nunca sai do telemóvel. Nenhum alarme é ativado sem confirmação humana prévia. O aviso de duplicação não constitui diagnóstico nem altera a prescrição. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{UC2: Responder ao lembrete e registar a toma}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.5cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Campo} & \textbf{Especificação} \\
+    \midrule
+    Ator principal & Utente. \\
+    Objetivo & Prevenir esquecimentos e manter um registo fiável das tomas diárias. \\
+    Pré-condições & Caixa em estado \code{ATIVO} com pelo menos um horário definido e permissão de notificações ativa. \\
+    Fluxo principal & 1. À hora agendada, o \code{AlarmManager} ativa o \code{ReminderReceiver}. 2. É apresentada a notificação de alta prioridade «Está na hora · 13:00 · Metformina». 3. O utente toca em «Já tomei». 4. O sistema grava um documento \code{Intake} com estado \code{TOMADA}, hora e identificador de autoria. \\
+    Fluxos alternativos & 3a. «Adiar 20 min»: reagenda o alarme para 20 minutos mais tarde. 3b. O utente abre a aplicação: o ecrã Início apresenta o cartão da próxima toma com «Sim, já tomei», «Ainda não» e «Tenho uma dúvida». 3c. «Ainda não»: grava \code{NAO\_TOMADA} e apresenta a orientação de segurança (não dobrar a dose). 3d. «Tenho uma dúvida»: grava \code{DUVIDA} e cria automaticamente uma \code{Question} para a próxima consulta. \\
+    Pós-condições & Toma registada no histórico; o ecrã Início avança para a próxima toma pendente do dia. \\
+    Regras de negócio & Abrir ou dispensar a notificação não equivale a tomar o medicamento: apenas a confirmação explícita em «Já tomei» regista \code{TOMADA}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{UC3: Acompanhamento autorizado pelo cuidador (Extensão D01)}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.5cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Campo} & \textbf{Especificação} \\
+    \midrule
+    Atores & Utente (titular) e Cuidador. \\
+    Objetivo & Permitir que um familiar ou cuidador acompanhe a terapêutica e apoie o registo de tomas, exclusivamente mediante autorização explícita e revogável. \\
+    Pré-condições & Extensão \code{D01} ativa (em demonstração com contas fictícias mínimas; em produção mediante aprovação da ULSBE e do EPD). Ser idoso não retira capacidade nem atribui automaticamente poderes ao cuidador. Menores de 13 anos (Lei n.º~58/2019, art.~16.º) não criam conta própria. \\
+    Fluxo principal & 1. O utente titular seleciona as permissões pretendidas (\code{VER\_MEDICACAO}, \code{REGISTAR\_TOMAS}, \code{VER\_PERGUNTAS}) e toca em «Mostrar código QR / PIN». 2. O sistema cria \code{pairingCodes/\{pin6\}} com validade de 5 minutos e utilização única (\code{used = false}). 3. O cuidador abre o ecrã de emparelhamento, lê o código QR ou introduz o PIN de 6 dígitos e confirma a ligação: o servidor cria \code{careLinks/\{patientId\_caregiverId\}} no estado \code{ATIVA} e invalida o código temporário. 4. O cuidador acede à lista da pessoa acompanhada e regista uma toma assistida. 5. Em cada leitura ou escrita, as regras do Firestore validam no servidor o estado \code{ATIVA} e a permissão específica. \\
+    Fluxos alternativos & 3a. Código expirado (após 5 minutos) ou já utilizado: o servidor recusa a ligação e indica ao cuidador para pedir um novo código ao titular. 3b. Recusa do convite: estado passa a \code{RECUSADA}. 4a. Sem permissão \code{REGISTAR\_TOMAS}: os controlos de registo ficam ocultos e qualquer escrita é recusada pelo servidor. 6. Revogação: o utente seleciona «Terminar», confirma a ação e o estado passa a \code{REVOGADA}, bloqueando imediatamente novos acessos. \\
+    Pós-condições & Tomas assistidas gravadas com \code{registeredBy} igual ao identificador do cuidador, preservando a autoria clínica. \\
+    Regras de privacidade & A iniciativa do convite pertence sempre ao utente; a aceitação compete ao cuidador; a revogação exige confirmação explícita do titular (nunca do cuidador). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ============================================================================
+\section{Modelo de Classes}
+% ============================================================================
+
+O modelo de domínio traduz as entidades de dados da aplicação e a estrutura de coleções utilizada no Cloud Firestore. Por minimização de dados (RGPD), o MVP funciona localmente sem conta obrigatória e a entidade \code{User} armazena apenas o nome curto de tratamento, o identificador de acesso mínimo (quando a Extensão \code{D01} está ativa), o tipo de perfil e a data de consentimento, dispensando identificadores civis ou clínicos. As entidades pessoais residem em subcoleções de \code{users/\{uid\}}, simplificando a auditoria das regras de acesso. A entidade \code{CareLink} utiliza o identificador determinístico \code{patientId\_caregiverId}, permitindo que as regras do servidor validem autorizações numa única leitura direta.
+
+Para suportar o emparelhamento seguro sem troca manual de emails, os requisitos levantados com os enfermeiros da ULSBE e a leitura de embalagens por código DataMatrix, o diagrama assinala a amarelo (\code{<<v2>>}) as extensões planeadas para a iteração seguinte: \code{PairingCode} (código QR e PIN temporário de 6 dígitos com expiração de 5 minutos), \code{ProfileType}, \code{OnboardingVideo}, \code{ChildReward} (coleção de bonecos virtuais) e o atributo \code{barcodeGtin} em \code{Medication}.
+
+\diagfig[0.96\textwidth]{0.42\textheight}{02-modelo-classes.png}{Modelo de classes de domínio: coleções Cloud Firestore (v1) e extensões planeadas (v2).}
+
+A segunda perspetiva representa a arquitetura da aplicação Android segundo o padrão MVVM com Jetpack Compose, adotado no âmbito de Programação de Dispositivos Móveis. Cada ecrã separa a interface (\code{@Composable}), a gestão de estado (\code{ViewModel} com \code{StateFlow} imutável) e os serviços locais do dispositivo (\code{ReminderScheduler}, \code{Speaker} e \code{ML Kit}).
+
+\diagfig[0.96\textwidth]{0.42\textheight}{03-classes-app.png}{Organização das classes da aplicação Android (MVVM e Jetpack Compose).}
+
+% ============================================================================
+\section{Diagramas de Estados}
+% ============================================================================
+
+As máquinas de estados seguintes modelam o ciclo de vida das três entidades centrais da aplicação: Toma (\code{Intake}), Caixa de Medicação (\code{Medication}) e Autorização de Acompanhamento (\code{CareLink}, incluindo o estado temporário de emparelhamento por código QR / PIN com validade de 5 minutos). Os restantes diagramas de estados definidos na \emph{Proposta de Sistema} (relativos a contactos, tarefas de cuidado e fluxo editorial) mantêm-se válidos como referência global.
+
+\diagfig[0.92\textwidth]{0.36\textheight}{04-estados-toma.png}{Ciclo de vida de uma toma (lembrete e registo).}
+\diagfig[0.96\textwidth]{0.36\textheight}{05-estados-medicacao.png}{Ciclo de vida de uma caixa de medicação (leitura local e confirmação obrigatória).}
+\diagfig[0.84\textwidth]{0.32\textheight}{06-estados-partilha.png}{Ciclo de vida da autorização de acompanhamento pelo cuidador (\code{CareLink}).}
+
+% ============================================================================
+\section{Diagramas de Sequência por Ecrã}
+% ============================================================================
+
+Os onze diagramas de sequência seguintes detalham as interações entre o utilizador, as vistas Compose, os respetivos \code{ViewModel}, os serviços nativos do Android (\code{AlarmManager}, \code{CameraX}, \code{ML Kit}, \code{TextToSpeech} e \code{RecognizerIntent}), o Cloud Firestore e os serviços externos de IA e Infomed.
+
+\diagfig[0.90\textwidth]{0.37\textheight}{seq-01-entrar.png}{Sequência 1: Ecrã «Acesso / Entrar / Criar conta» (\code{LoginView}), modo local sem conta vs. Extensão D01.}
+\diagfig[0.94\textwidth]{0.37\textheight}{seq-02-inicio.png}{Sequência 2: Ecrã «Início» (\code{HomeView}), próxima toma.}
+\diagfig[0.90\textwidth]{0.37\textheight}{seq-03-caixas.png}{Sequência 3: Ecrã «As minhas caixas» (\code{MedicationsView}).}
+\diagfig[0.96\textwidth]{0.39\textheight}{seq-04-adicionar-caixa.png}{Sequência 4: Ecrã «Adicionar uma caixa» (\code{AddMedicationView}), DataMatrix/OCR, anonimização e duplicação.}
+\diagfig[0.96\textwidth]{0.38\textheight}{seq-05-detalhe.png}{Sequência 5: Ecrã «O meu medicamento» (\code{MedicationDetailView}), explicação adaptada ao perfil.}
+\diagfig[0.90\textwidth]{0.36\textheight}{seq-06-lembrete.png}{Sequência 6: Notificação de lembrete (\code{ReminderReceiver}) fora da aplicação.}
+\diagfig[0.90\textwidth]{0.36\textheight}{seq-07-preparar-consulta.png}{Sequência 7: Ecrã «Preparar a consulta» (\code{QuestionsView}).}
+\diagfig[0.90\textwidth]{0.36\textheight}{seq-08-aprender.png}{Sequência 8: Ecrãs «Aprender a cuidar» e «Uma dica em 1 minuto» (\code{LearnView} e \code{LessonView}).}
+\diagfig[0.78\textwidth]{0.30\textheight}{seq-09-ajuda.png}{Sequência 9: Ecrã «Preciso de ajuda» (\code{HelpView}).}
+\diagfig[0.94\textwidth]{0.37\textheight}{seq-10-cuidador.png}{Sequência 10: Ecrã «Ligar um cuidador / Permissões» (\code{CaregiverView}), QR/PIN de 6 dígitos e revogação.}
+\diagfig[0.90\textwidth]{0.35\textheight}{seq-11-definicoes.png}{Sequência 11: Ecrã «Usar à minha maneira» (\code{SettingsView}) e controlos A+ / Ouvir.}
+
+% ============================================================================
+\section{Arquitetura Funcional, Inteligência Artificial e RGPD}
+% ============================================================================
+
+A arquitetura funcional da ULS-Care organiza-se em quatro camadas estruturais: Apresentação e Acessibilidade Multimodal, Captura e Privacidade no Dispositivo, Módulos Funcionais (\emph{Offline-First}) e Serviços e Dados com Separação de Ambientes. Esta divisão permite cumprir o Regulamento Geral sobre a Proteção de Dados (RGPD), suportar telemóveis Android mais antigos com pouca memória RAM e evitar geração livre de informação médica.
+
+\diagfig[0.96\textwidth]{0.46\textheight}{08-arquitetura.png}{Arquitetura funcional em 4 camadas da ULS-Care: processamento local, anonimização e separação de ambientes.}
+
+\subsection{Processamento local e privacidade (\emph{Privacy by Design})}
+
+Executar um modelo de linguagem (LLM) diretamente no telemóvel é inviável nos equipamentos mais antigos utilizados por muitos utentes seniores. Por esse motivo, a aplicação separa o processamento local determinístico (leve e funcional sem rede) do processamento remoto sobre texto já anonimizado:
+
+\begin{enumerate}
+  \item \textbf{Captura e acessibilidade 100\% locais no Android:}
+    \begin{itemize}
+      \item \textbf{Câmara (\code{Jetpack CameraX}):} integra-se diretamente com o ML~Kit através de \code{ImageAnalysis}, reduzindo problemas de compatibilidade entre diferentes fabricantes Android.
+      \item \textbf{Leitura de embalagens como Plano~A (\code{ML Kit Barcode Scanning}):} configurado para \code{FORMAT\_DATA\_MATRIX} (código 2D GS1 obrigatório nas embalagens de medicamentos vendidas em farmácias em Portugal e na União Europeia) e \code{FORMAT\_EAN\_13} ($\sim$200~KB \emph{unbundled} ou $\sim$2{,}4~MB \emph{bundled}). Esta abordagem evita erros de OCR visual (como confundir \code{850 mg} com \code{500 mg}) e permite consultar os dados oficiais no Infarmed/Infomed. Como nas embalagens em Portugal o código DataMatrix se encontra habitualmente numa aba lateral ou no verso da caixa, a interface separa o modo dedicado de leitura de código (mira quadrada central e \emph{auto-zoom} nativo do ML~Kit, útil para utentes seniores com tremor) da captura frontal da caixa ou da receita em papel.
+      \item \textbf{OCR de receitas e embalagens como Plano~B (\code{ML Kit Text Recognition v2 Latin}):} utilizado para Guias de Tratamento do SNS, captura frontal de caixas, notas de alta impressas, chás e suplementos ($\sim$260~KB \emph{unbundled} ou $\sim$4~MB \emph{bundled}), funcionando sem Internet em menos de dois segundos ($\le 2\,\text{s}$).
+      \item \textbf{Leitura em voz alta (\code{android.speech.tts.TextToSpeech}):} síntese de voz nativa com \code{Locale("pt", "PT")}, sem peso adicional na aplicação, 100\% \emph{offline} e sem custos de APIs externas.
+    \end{itemize}
+  \item \textbf{Filtro local de anonimização (PII) no telemóvel:}
+    \begin{itemize}
+      \item Antes de qualquer envio para o servidor, um filtro local baseado em expressões regulares e regras determinísticas remove nome do utente e do médico, número de utente do SNS, NIF, telefone, morada, número da receita, código de acesso e código de opção.
+      \item Em complemento, extrai-se apenas o excerto clínico relevante (fármaco, dosagem e posologia). Deste modo, a fotografia original nunca sai do telemóvel e segue apenas texto despersonalizado (por exemplo, «Metformina 850 mg, 1 comprimido ao jantar»).
+    \end{itemize}
+\end{enumerate}
+
+O funcionamento da componente de IA obedece a quatro princípios obrigatórios: (1)~nenhuma fotografia de receita ou caixa sai do telemóvel; (2)~toda a extração assistida exige revisão e confirmação explícita do utilizador antes de criar lembretes; (3)~o perfil Criança (Leonor, 5 anos) utiliza apenas conteúdos estáticos e validados clinicamente, sem geração livre por IA; e (4)~uma política de não retenção (\emph{Zero Data Retention}) não substitui a anonimização prévia no dispositivo.
+
+\subsection{Pontos de integração da IA na interface}
+
+A componente de IA integra-se nos ecrãs já definidos para a aplicação, sem introduzir um chat médico aberto que pudesse originar aconselhamento clínico indevido:
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.9cm} L{4.1cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Ponto de entrada na app} & \textbf{Mecanismo técnico} & \textbf{Comportamento e adaptação ao perfil} \\
+    \midrule
+    \textbf{Fotografar receita}\newline(\code{AddMedicationView}) & CameraX $\rightarrow$ ML~Kit OCR local $\rightarrow$ Filtro PII local $\rightarrow$ LLM (\code{/v1/chat/completions}, \code{json\_schema} / GBNF). & Pré-preenche os cartões (medicamento, dosagem, horário e instrução) e abre obrigatoriamente o ecrã de revisão humana antes de ativar os alarmes. \\
+    \midrule
+    \textbf{Explicar bula}\newline(\code{MedicationDetailView}) & Consulta do Folheto Informativo oficial (Infomed) ou e-book ULSBE $\rightarrow$ LLM simplifica em \code{pt-PT}. & \textbf{Sénior (D.~Maria):} 3 a 4 tópicos curtos («Para que serve», «Como tomar», «Sinais de alerta»), otimizados para leitura por voz. \textbf{Cuidador (Ana):} destaque a alterações pós-alta e sinais de alerta. \textbf{Criança (Leonor):} conteúdos 100\% estáticos. \\
+    \midrule
+    \textbf{Ler código da caixa}\newline(\code{MedicationsView}) & CameraX (mira central e auto-zoom na aba lateral/verso) $\rightarrow$ ML~Kit \code{DATA\_MATRIX} / \code{EAN\_13} $\rightarrow$ Infomed e TTS. & No perfil Sénior, apontar a câmara ao código 2D na aba lateral ou verso da caixa confirma em segundos se corresponde à toma pendente (por exemplo, 20:00) e lê a instrução em voz alta. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Integração da Inteligência Artificial e da leitura local nos ecrãs da ULS-Care.}
+\end{table}
+
+\subsection{Separação de ambientes, inferência local (\code{MedGemma} + \code{llama.cpp}) e catálogo}
+
+Para respeitar o RGPD e a Lei n.º~58/2019, separa-se o ambiente de demonstração académica do ambiente previsto para produção na ULSBE. Ambos os ambientes partilham exatamente o mesmo contrato de API compatível com OpenAI (\code{/v1/chat/completions}) com \code{response\_format} (\code{json\_schema} ou gramática GBNF), alterando apenas o endereço do servidor e eliminando a dependência do SDK proprietário do Firebase AI Logic:
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.1cm} Y Y}
+    \toprule
+    \rowcolor{thead}\textbf{Dimensão} & \textbf{Ambiente de Demonstração (Académico)} & \textbf{Ambiente de Produção (ULSBE / SPMS)} \\
+    \midrule
+    Dados e perfis & Perfis 100\% fictícios (D.~Maria, Sr.~António, Leonor, Ricardo e Ana), sem dados reais de utentes. & Dados reais introduzidos pelo utente, sob conformidade com o RGPD, a Lei n.º~58/2019 e o art.~28.º (DPA). \\
+    \midrule
+    Persistência e Extensão D01 & Firebase Auth, Cloud Firestore na região europeia \code{eur3} e App~Check (restrito à Extensão D01), com \emph{cache offline} e regras no servidor. & Infraestrutura \emph{on-premise} ULS/SPMS ou Cloud na União Europeia certificada, sob governo do EPD e da Informática da ULSBE. \\
+    \midrule
+    Motor LLM e contrato de API & Modelo \emph{open-weights} \textbf{MedGemma 1.5 4B} (\code{Q8\_0}, $\sim$4{,}13~GB) em servidor local \code{llama.cpp} (\code{llama-server}) em GPU de consumo (8~GB VRAM), ou \textbf{MedGemma 27B} (4-bit) em \code{ik\_llama.cpp} / infraestrutura académica controlada, exposto via \emph{backend} intermédio (\code{/v1/chat/completions}, \code{json\_schema} / GBNF). & \textbf{MedGemma 27B} alojado \emph{on-premise} na ULS/SPMS ou em Cloud UE com DPA e \emph{Zero Data Retention}, no mesmo endpoint \code{/v1/chat/completions} (ou Plano~B 100\% estático sem LLM). \\
+    \midrule
+    Fonte clínica & Capítulos oficiais do e-book de Literacia em Saúde da ULSBE incorporados localmente com fonte e data. & E-book da ULSBE e Folhetos Informativos oficiais do Infarmed/Infomed, geridos pelo Backoffice Editorial da ULSBE. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Separação entre o Ambiente de Demonstração Académica e o Ambiente de Produção.}
+\end{table}
+
+\textbf{Justificação da inferência local (\code{MedGemma} + \code{llama.cpp}) na demonstração:} (i)~custo de 0~€ na fase académica, dispensando a ativação de faturação na Google Cloud (plano Blaze) e evitando qualquer risco de custos acidentais; (ii)~paridade total de contrato de API (\code{/v1/chat/completions} com \code{json\_schema} / gramática GBNF) entre demonstração e produção; e (iii)~coerência real com o requisito de alojamento europeu (\code{RNF07}), visto que o processamento ocorre em território nacional/UE sobre texto previamente anonimizado pelo filtro local PII no Android.
+
+\textbf{Papel delimitado do Firebase (Extensão D01):} o Firebase Authentication, o Cloud Firestore (\code{eur3}) e o App~Check restringem-se à demonstração da Extensão D01 (acompanhamento pelo cuidador com perfis fictícios), assegurando alinhamento com Programação de Dispositivos Móveis, \emph{cache offline} automática (\code{RNF03}), atualização em tempo real via \code{addSnapshotListener} e validação de permissões no servidor através de \code{firestore.rules}.
+
+\textbf{Catálogo de medicamentos (Plano~A e Plano~B):} a fonte principal prevista para os requisitos de sobreposição de princípios ativos (\code{RF08}) e leitura de embalagens (\code{RF09}) é a base pública oficial do \textbf{INFARMED / Infomed} (Folhetos Informativos e correspondência por código GS1 DataMatrix, CNPEM ou EAN-13). Como \textbf{Plano~B} para utilização imediata \emph{offline} e para produtos sem registo no Infomed (chás, suplementos e produtos de ervanária), a aplicação inclui um catálogo local curado com os medicamentos crónicos mais frequentes e permite sempre a introdução manual livre.
+
+\subsection{Acesso sem conta, registo mínimo e emparelhamento por código QR / PIN}
+
+Em cumprimento do princípio da minimização de dados (RGPD, art.~5.º) e da Lei n.º~58/2019 (art.~16.º), o modelo de autenticação e registo da ULS-Care distingue o funcionamento local da partilha opcional com o cuidador:
+
+\begin{itemize}
+  \item \textbf{MVP local sem conta obrigatória:} o ecrã inicial permite continuar sem conta, guardando os dados apenas no telemóvel, com desbloqueio local opcional por impressão digital ou PIN de 4 algarismos.
+  \item \textbf{Registo mínimo (exclusivo para a Extensão D01):} recolhe apenas nome curto de tratamento, identificador de acesso (email e palavra-passe na demonstração académica; telemóvel com código SMS ou Chave Móvel Digital em produção), perfil inicial e consentimento explícito para sincronização (desmarcado por defeito). Por minimização de dados, dispensa identificadores civis e clínicos (como n.º de utente do SNS, NIF ou morada).
+  \item \textbf{Proteção de menores ($< 13$ anos):} crianças como a Leonor (5 anos) nunca criam conta própria; o modo infantil opera localmente sem registo ou como subperfil gerido na conta dos pais ou cuidadores.
+  \item \textbf{Entrada acessível:} dois campos no máximo, botão «Mostrar» na palavra-passe, recuperação simples, botão «Ouvir», sessão persistente após o primeiro acesso e mensagens de erro claras em \code{pt-PT} sem enumeração de contas.
+  \item \textbf{Emparelhamento seguro por QR e PIN temporário (6 dígitos):} o utente titular escolhe as permissões e gera um código QR com PIN numérico de 6 dígitos válido por 5 minutos (\code{pairingCodes/\{pin6\}} com utilização única); o cuidador lê o QR ou introduz o PIN para ativar \code{careLinks/\{patientId\_caregiverId\}}, dispensando a troca manual de emails e preservando a revogação sob controlo exclusivo do titular.
+\end{itemize}
+
+% ============================================================================
+\clearpage
+\section{Mockups da Aplicação (Quatro Perfis)}
+% ============================================================================
+
+Os ecrãs apresentados de seguida ilustram a interface desenhada para os quatro perfis clínicos da ULS-Care (Sénior, Adulto, Cuidador e Criança). A interface adota superfícies limpas de alto contraste (com suporte a modo claro e modo escuro), alvos de toque largos ($\ge 48\,\text{dp}$ e $\ge 64\,\text{dp}$ no Modo Sénior), acesso permanente a «Ouvir» e «A+ Letra maior», separação clara entre leitura de código DataMatrix (aba lateral ou verso da caixa) e captura frontal de caixa ou receita, revisão humana obrigatória, alerta de duplicação de princípio ativo e emparelhamento seguro do cuidador por código QR ou PIN temporário.
+
+\subsection{Perfil Sénior (D. Maria, persona prioritária) e Perfil Adulto (Ricardo, 38 anos)}
+
+\begin{figure}[H]
+  \centering
+  \mockcell{claro-senior-home.png}{Sénior: Início (20:00)}\hfill
+  \mockcell{claro-senior-call.png}{Sénior: Chamada assistiva}\hfill
+  \mockcell{claro-senior-help.png}{Sénior: Ajuda por voz}\hfill
+  \mockcell{claro-senior-falls.png}{Sénior: Pós-alta e quedas}
+  \vspace{10pt}
+
+  \mockcell{claro-adult-home.png}{Adulto: Início}\hfill
+  \mockcell{claro-cam-code.png}{Câmara: Código DataMatrix}\hfill
+  \mockcell{claro-cam-box.png}{Câmara: Frente da caixa}\hfill
+  \mockcell{claro-adult-review.png}{Revisão obrigatória}
+  \caption{Ecrãs principais dos perfis Sénior (D.~Maria) e Adulto (Ricardo, 38 anos), distinguindo a leitura do código DataMatrix da captura frontal e confirmação humana.}
+\end{figure}
+
+\subsection{Acesso sem Conta, Definições e Segurança Clínica (Extensão D01 e Área Infantil)}
+
+\begin{figure}[H]
+  \centering
+  \mockcell{claro-quick-login.png}{Acesso rápido sem conta}\hfill
+  \mockcell{claro-senior-settings.png}{Definições Sénior (78 anos)}\hfill
+  \mockcell{claro-adult-duplicate.png}{Alerta de duplicação}\hfill
+  \mockcell{claro-adult-airag.png}{Explicar bula (Infomed)}
+  \vspace{10pt}
+
+  \mockcell{claro-care-maria.png}{Cuidador: Painel familiar}\hfill
+  \mockcell{claro-care-pair.png}{Convidar (QR e PIN 6 dígitos)}\hfill
+  \mockcell{claro-kids-home.png}{Criança: Missões}\hfill
+  \mockcell{claro-kids-badges.png}{Criança: Medalhas e brinquedos}
+  \caption{Ecrãs de acesso sem conta, definições sénior com minimização de dados, segurança clínica, acompanhamento pelo cuidador (Extensão D01) e área infantil.}
+\end{figure}
+
+% ============================================================================
+\clearpage
+\section{Implementação, Código e Estado Atual}
+% ============================================================================
+
+\subsection{Configuração e execução do projeto Android}
+
+Para demonstrar a Extensão D01 (cuidador com perfis fictícios), o projeto Firebase tem o identificador \code{ulscare-healthcode}, com Authentication (email e palavra-passe), Cloud Firestore na região europeia \code{eur3} e App~Check ativos. A componente de IA opera de forma independente através de um servidor local \code{llama.cpp} (\code{llama-server}) com \code{MedGemma 1.5 4B} (\code{Q8\_0}) exposto por um \emph{backend} intermédio no endpoint compatível com OpenAI (\code{/v1/chat/completions}). Para compilar e executar localmente:
+
+\begin{enumerate}
+  \item Clonar o repositório para uma diretoria sem acentos nem caracteres especiais, uma vez que o Android Gradle Plugin falha em Windows com caminhos não-ASCII.
+  \item Colocar o ficheiro de configuração \code{google-services.json} na pasta do módulo Android (excluído do controlo de versões por segurança) e publicar as regras do Firestore (\code{firebase deploy --only firestore}) para a Extensão D01.
+  \item Iniciar o servidor de inferência \code{llama-server} com o modelo \code{MedGemma 1.5 4B} (\code{Q8\_0}) e o \emph{backend} intermédio com suporte a \code{/v1/chat/completions} e \code{response\_format} (\code{json\_schema} / gramática GBNF), configurando o respetivo URL local na aplicação.
+  \item Abrir o projeto no Android Studio e executar. Em modo de depuração (\emph{debug}), autorizar o \emph{token} do \code{DebugAppCheckProvider} na consola Firebase para validar as operações da Extensão D01.
+\end{enumerate}
+
+\subsection{Rastreabilidade entre ecrãs, código Kotlin e casos de uso}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.7cm} Y L{2.2cm}}
+    \toprule
+    \rowcolor{thead}\textbf{Ecrã / Funcionalidade} & \textbf{Componentes Kotlin (\code{ipca.healthcode.ulscare})} & \textbf{Caso de uso} \\
+    \midrule
+    Entrar / Criar conta & \code{ui/login/LoginView.kt}, \code{LoginViewModel.kt} & N/A \\
+    Início (próxima toma) & \code{ui/home/HomeView.kt}, \code{HomeViewModel.kt}, \code{FirestoreHelpers.kt} & UC2 \\
+    As minhas caixas & \code{ui/medication/MedicationsView.kt}, \code{MedicationsViewModel.kt}, \code{MedicationViewRow.kt} & UC1, UC3 \\
+    Adicionar caixa & \code{ui/medication/AddMedicationView.kt}, \code{AddMedicationViewModel.kt} & UC1 \\
+    O meu medicamento & \code{ui/medication/MedicationDetailView.kt}, \code{MedicationDetailViewModel.kt} & UC1 a UC3 \\
+    Notificação de lembrete & \code{reminders/ReminderScheduler.kt}, \code{ReminderReceiver.kt} & UC2 \\
+    Os meus cuidados & \code{ui/care/CareView.kt} & N/A \\
+    Preparar a consulta & \code{ui/care/QuestionsView.kt}, \code{QuestionsViewModel.kt} & CU14 \\
+    Aprender / dica 1 min & \code{ui/learn/LearnView.kt}, \code{LessonView.kt}, \code{LearnViewModel.kt} & CU01 \\
+    Preciso de ajuda & \code{ui/help/HelpView.kt} & CU03 \\
+    Apoiar quem cuida & \code{ui/caregiver/CaregiverView.kt}, \code{CaregiverViewModel.kt} & UC3 (D01) \\
+    Definições, A+ e Voz & \code{ui/settings/SettingsView.kt}, \code{Speaker.kt}, \code{ui/theme/} & RNF01, RNF02 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Rastreabilidade entre os ecrãs da ULS-Care, os ficheiros Kotlin e os casos de uso.}
+\end{table}
+
+\subsection{Estado atual de implementação e evolução planeada (v1 e v2)}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\textwidth}{L{3.8cm} Y}
+    \toprule
+    \rowcolor{thead}\textbf{Âmbito} & \textbf{Estado verificado} \\
+    \midrule
+    \textbf{Implementado e testado}\newline(v1 atual) & Compilação limpa (\code{assembleDebug}) em Kotlin, Jetpack Compose e Firebase BOM. Validado em emulador Android com duas contas fictícias (utente e cuidador): autenticação, adição de caixas, deteção de princípio ativo duplicado com criação de dúvida, próxima toma no Início, registo de tomas, convite, aceitação e revogação do cuidador e registo assistido validado no servidor por \code{firestore.rules}. A biblioteca ML~Kit Text Recognition está integrada no projeto e a camada de IA está alinhada com o contrato compatível com OpenAI (\code{/v1/chat/completions}) sobre servidor local \code{llama.cpp}. \\
+    \midrule
+    \textbf{Pendente de teste em dispositivo físico} & Disparo de notificações \code{AlarmManager} à hora exata em modo Doze, captura fotográfica com câmara real e síntese e reconhecimento de voz em telemóveis de gama baixa. \\
+    \midrule
+    \textbf{Próxima iteração}\newline(v2 / Produção ULSBE) & Acesso local sem conta obrigatória, registo mínimo para a Extensão D01 e transição do convite por email da v1 para o emparelhamento por código QR e PIN temporário de 6 dígitos (\code{pairingCodes/\{pin6\}}, validade de 5 minutos); integração de \code{CameraX} com \code{ML Kit Barcode Scanning} (\code{FORMAT\_DATA\_MATRIX} na aba lateral ou verso da caixa e \code{FORMAT\_EAN\_13} com mira central e auto-zoom) e filtro local de anonimização PII; integração completa do \emph{backend} intermédio com \code{MedGemma 1.5 4B} (\code{Q8\_0}) em \code{llama.cpp} na demonstração e \code{MedGemma 27B} em produção; ligação à base oficial Infarmed/Infomed; vídeos de \emph{onboarding} personalizados por perfil; área infantil com coleção de medalhas e brinquedos virtuais; ecrã de lembrete em estilo chamada assistiva; exportação em PDF e Backoffice Editorial web da ULSBE. \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Estado atual da implementação (v1) e evolução planeada para a segunda iteração (v2).}
+\end{table}
+
+\end{document}

@@ -5,12 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ipca.healthcode.ulscare.models.UserSettings
+import ipca.healthcode.ulscare.reminders.ReminderSync
+import ipca.healthcode.ulscare.repositories.DemoDataRepository
+import ipca.healthcode.ulscare.repositories.MedicationRepository
 import ipca.healthcode.ulscare.repositories.SettingsRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -18,7 +23,10 @@ import kotlinx.coroutines.launch
 // para a app não abrir no ecrã errado.
 @HiltViewModel
 class AppViewModel @Inject constructor(
-    private val settingsRepository : SettingsRepository
+    private val settingsRepository : SettingsRepository,
+    private val demoDataRepository : DemoDataRepository,
+    private val medicationRepository : MedicationRepository,
+    private val reminderSync : ReminderSync,
 ) : ViewModel() {
 
     val settings : StateFlow<UserSettings?> = settingsRepository.settings
@@ -33,7 +41,13 @@ class AppViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             _locked.value = settingsRepository.settings.first().appLock
+            reminderSync.scheduleAll(medicationRepository.getActiveOnce())
         }
+        settingsRepository.settings.onEach { current ->
+            if (current.onboardingDone) {
+                demoDataRepository.ensureAdultSeedIfNeeded(current.profile)
+            }
+        }.launchIn(viewModelScope)
     }
 
     // «A+ Letra maior» do início do Sénior

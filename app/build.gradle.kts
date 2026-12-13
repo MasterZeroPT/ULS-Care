@@ -118,6 +118,17 @@ dependencies {
 
     // testes unitários de ViewModels e repositórios
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+
+    // base de dados local (Room) — dados de saúde ficam só no telemóvel
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    testImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.room.testing)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // Tarefas separadas para os dois tipos de teste:

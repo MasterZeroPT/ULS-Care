@@ -45,6 +45,7 @@ fun ScreenHeader(
     onSearch : () -> Unit,
     onProfile : () -> Unit,
     modifier : Modifier = Modifier,
+    onDateClick : (() -> Unit)? = null,
 ) = FixedTextSize {
     val colors = Uls.colors
     // medidas do mockup: linha de 44 dp, cápsula 84 × 44 com dois círculos de 32 dp
@@ -55,9 +56,32 @@ fun ScreenHeader(
             .padding(start = Uls.metrics.screenPadding, end = 12.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(eyebrow, style = Uls.type.foot.copy(fontWeight = FontWeight.Medium), color = colors.ink3)
-            Text(subtitle, style = Uls.type.headline, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val dateMod = if (onDateClick != null) {
+            Modifier.weight(1f).clip(ipca.healthcode.ulscare.ui.theme.UlsShapes.small).pressable(onClick = onDateClick, pressedScale = 0.98f).padding(vertical = 2.dp)
+        } else {
+            Modifier.weight(1f)
+        }
+        if (eyebrow.isNotBlank() || subtitle.isNotBlank()) {
+            Column(dateMod) {
+                if (eyebrow.isNotBlank()) {
+                    Text(eyebrow, style = Uls.type.foot.copy(fontWeight = FontWeight.Medium), color = colors.ink3)
+                }
+                if (subtitle.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(subtitle, style = Uls.type.headline, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (onDateClick != null) {
+                            Icon(
+                                painterResource(R.drawable.ph_caret_down_bold),
+                                contentDescription = "Abrir calendário do mês",
+                                tint = colors.ink2,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
         Row(
             modifier = Modifier
@@ -127,7 +151,7 @@ fun MyTopBar(
     modifier : Modifier = Modifier,
     isSheet : Boolean = false,
     actions : @Composable () -> Unit = {},
-) {
+) = FixedTextSize {
     Row(
         modifier = modifier
             .fillMaxWidth()

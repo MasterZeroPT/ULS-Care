@@ -1,5 +1,8 @@
 package ipca.healthcode.ulscare
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -37,30 +40,29 @@ class FirstLaunchTest {
 
     private fun continueAs(profile : String, name : String? = null) {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText(profile).performScrollTo().performClick()
+        compose.onNodeWithText(profile).performClick()
         if (name != null) {
             compose.onNodeWithContentDescription("Como quer ser chamado(a)? (opcional)")
-                .performScrollTo()
                 .performTextInput(name)
             // o teclado muda o tamanho do ecrã: fecha-o antes de tocar no botão
             Espresso.closeSoftKeyboard()
             compose.waitForIdle()
         }
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
     }
 
     @Test
     fun primeiroArranqueNaoPedeConta() {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Já tenho conta · Entrar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").assertIsDisplayed()
+        compose.onNodeWithText("Já tenho conta · Entrar").assertIsDisplayed()
     }
 
     @Test
     fun semPerfilEscolhidoAvisaEmPortugues() {
         waitForText("Quem vai usar a app?")
-        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performScrollTo().performClick()
-        compose.onNodeWithText("Escolha quem vai usar a app.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Continuar sem conta (só neste telemóvel)").performClick()
+        compose.onNodeWithText("Escolha quem vai usar a app.").assertIsDisplayed()
     }
 
     @Test
@@ -68,7 +70,9 @@ class FirstLaunchTest {
         continueAs("Adulto", "Ricardo")
         waitForText("Ricardo!")
         // «Hoje» aparece no cabeçalho e no separador da doca: verifica o separador
-        compose.onNode(hasText("Hoje") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(
+            hasText("Hoje") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        ).assertIsDisplayed()
         compose.onNodeWithText("Consultas").assertIsDisplayed()
         compose.onNodeWithText("Guias").assertIsDisplayed()
         compose.onNodeWithText("Pergunte sobre os seus medicamentos").assertIsDisplayed()
@@ -85,23 +89,23 @@ class FirstLaunchTest {
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText("Fotografar caixa")).fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText("Boa", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Ricardo!", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun seniorTemTresSeparadores() {
         continueAs("Sénior")
         waitForText("Início")
-        compose.onNodeWithText("Início").assertIsDisplayed()
-        compose.onNodeWithText("Caixas").assertIsDisplayed()
-        compose.onNodeWithText("Ajuda").assertIsDisplayed()
+        compose.onNode(hasText("Início") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
+        compose.onNode(hasText("Caixas") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
+        compose.onNode(hasText("Ajuda") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
         compose.onAllNodes(hasText("Consultas")).assertCountEquals(0)
     }
 
     @Test
     fun entrarSemDadosMostraErroSimples() {
         waitForText("Já tenho conta · Entrar")
-        compose.onNodeWithText("Já tenho conta · Entrar").performScrollTo().performClick()
+        compose.onNodeWithText("Já tenho conta · Entrar").performClick()
         waitForText("Entrar na sua conta")
         compose.onNode(hasText("Entrar") and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText("Escreva o seu email.").performScrollTo().assertIsDisplayed()

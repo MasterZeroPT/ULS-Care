@@ -2,19 +2,24 @@ package ipca.healthcode.ulscare.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,42 +29,60 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.Speaker
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.ui.theme.Uls
 
 // Cápsula (botões com texto): «botões e etiquetas com texto são cápsulas perfeitas».
 val Capsule = RoundedCornerShape(percent = 50)
 
-// Toque: o botão afunda um pouco e volta com mola, como no mockup.
+// Toque: o botão afunda ligeiramente (0.965) e regressa com mola tátil (como no mockup).
 @Composable
 fun Modifier.pressable(
     onClick : () -> Unit,
     enabled : Boolean = true,
     role : Role = Role.Button,
-    pressedScale : Float = 0.97f,
+    pressedScale : Float = 0.965f,
+    haptic : HapticFeedbackType? = null,
 ) : Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val haptics = LocalHapticFeedback.current
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (Uls.metrics.reduceMotion) {
+            spring(stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = 0.82f, stiffness = 500f)
+        },
         label = "press"
     )
     return this
@@ -69,7 +92,10 @@ fun Modifier.pressable(
             indication = null,
             enabled = enabled,
             role = role,
-            onClick = onClick
+            onClick = {
+                if (haptic != null) haptics.performHapticFeedback(haptic)
+                onClick()
+            }
         )
 }
 
@@ -81,28 +107,29 @@ fun PrimaryButton(
     @DrawableRes icon : Int? = null,
     enabled : Boolean = true,
     isLoading : Boolean = false,
+    compact : Boolean = false,
 ) {
     val colors = Uls.colors
+    val density = LocalDensity.current
     val alpha = if (enabled) 1f else 0.45f
+    val minH = if (compact) 31.dp else Uls.metrics.controlHeight
+    val hPad = if (compact) 16.dp else 18.dp
+    val vPad = if (compact) 5.dp else 12.dp
+    val textStyle = (if (compact) Uls.type.button.copy(fontSize = 15.sp) else Uls.type.button).copy(
+        shadow = Shadow(
+            color = Color.Black.copy(alpha = 0.12f),
+            offset = Offset(0f, with(density) { 0.5.dp.toPx() }),
+            blurRadius = 0f,
+        )
+    )
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = Uls.metrics.controlHeight)
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
+            .defaultMinSize(minHeight = minH)
             .graphicsLayer { this.alpha = alpha }
-            .shadow(
-                elevation = if (enabled) 10.dp else 0.dp,
-                shape = Capsule,
-                ambientColor = colors.accent.copy(alpha = 0.5f),
-                spotColor = colors.accent.copy(alpha = 0.5f)
-            )
-            .clip(Capsule)
-            .background(
-                Brush.verticalGradient(
-                    listOf(lerp(colors.accent, Color.White, 0.10f), colors.accent)
-                )
-            )
-            .pressable(onClick = onClick, enabled = enabled && !isLoading)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .primaryButtonElevation(shape = Capsule, accent = colors.accent, enabled = enabled)
+            .pressable(onClick = onClick, enabled = enabled && !isLoading, pressedScale = 0.965f)
+            .padding(horizontal = hPad, vertical = vPad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -110,18 +137,23 @@ fun PrimaryButton(
             CircularProgressIndicator(
                 color = colors.onAccent,
                 strokeWidth = 2.5.dp,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(if (compact) 16.dp else 20.dp)
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
         } else if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = colors.onAccent,
+                modifier = Modifier.size(if (compact) 17.dp else 22.dp)
+            )
+            Spacer(Modifier.width(if (compact) 6.dp else 10.dp))
         }
-        Text(text, style = Uls.type.button, color = colors.onAccent, textAlign = TextAlign.Center)
+        Text(text, style = textStyle, color = colors.onAccent, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
-// Botão secundário: cápsula cinzenta, como «Adiar 30 min» / «Não tomei».
+// Botão secundário: claro #EFEFF1 (#F0F0F2 em dose-hero) + ink sem sombra; escuro accent-tint + accent.
 @Composable
 fun SecondaryButton(
     text : String,
@@ -130,24 +162,34 @@ fun SecondaryButton(
     @DrawableRes icon : Int? = null,
     enabled : Boolean = true,
     tint : Color? = null,
+    compact : Boolean = false,
+    inHero : Boolean = false,
 ) {
     val colors = Uls.colors
+    val minH = if (compact) 31.dp else Uls.metrics.controlHeight
+    val hPad = if (compact) 16.dp else 18.dp
+    val vPad = if (compact) 5.dp else 12.dp
+    val bg = when {
+        !colors.isDark && inHero -> Color(0xFFF0F0F2)
+        else -> colors.btnSecondaryBg
+    }
+    val fg = tint ?: colors.btnSecondaryFg
+    val style = if (compact) Uls.type.button.copy(fontSize = 15.sp) else Uls.type.button
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = Uls.metrics.controlHeight)
+            .defaultMinSize(minHeight = minH)
             .clip(Capsule)
-            .background(if (colors.isDark) colors.surface2 else colors.fill)
-            .pressable(onClick = onClick, enabled = enabled)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .background(bg)
+            .pressable(onClick = onClick, enabled = enabled, pressedScale = 0.965f)
+            .padding(horizontal = hPad, vertical = vPad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val color = tint ?: colors.ink
         if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(if (compact) 16.dp else 20.dp))
+            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         }
-        Text(text, style = Uls.type.button, color = color, textAlign = TextAlign.Center)
+        Text(text, style = style, color = fg, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -199,7 +241,7 @@ fun GlassIconButton(
     }
 }
 
-// Seletor de opções em cápsula (ex.: Automático / Claro / Escuro).
+// Seletor de opções em cápsula com pílula ativa deslizante (ex.: Automático / Claro / Escuro).
 @Composable
 fun <T> SegmentedPicker(
     options : List<T>,
@@ -209,37 +251,142 @@ fun <T> SegmentedPicker(
     modifier : Modifier = Modifier,
 ) {
     val colors = Uls.colors
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .clip(Capsule)
             .background(colors.fill)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(3.dp)
     ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(Capsule)
-                    .background(if (isSelected) colors.surface else Color.Transparent)
-                    .pressable(onClick = { onSelect(option) }, role = Role.RadioButton),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label(option),
-                    style = if (isSelected) Uls.type.bodyStrong else Uls.type.body,
-                    color = if (isSelected) colors.ink else colors.ink2,
-                    maxLines = 1
-                )
+        val count = options.size.coerceAtLeast(1)
+        val gap = 3.dp
+        val itemWidth = (maxWidth - gap * (count - 1)) / count
+        val idx = options.indexOf(selected).coerceAtLeast(0)
+        val pillOffset by animateDpAsState(
+            targetValue = (itemWidth + gap) * idx,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+            label = "pickerOffset"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = pillOffset)
+                .width(itemWidth)
+                .height(44.dp)
+                .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))
+                .clip(Capsule)
+                .background(colors.surface)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(Capsule)
+                        .pressable(
+                            onClick = { onSelect(option) },
+                            role = Role.RadioButton,
+                            haptic = HapticFeedbackType.SegmentTick
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label(option),
+                        style = if (isSelected) Uls.type.bodyStrong else Uls.type.body,
+                        color = if (isSelected) colors.ink else colors.ink2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
 }
 
-// Cápsula de vidro de 44 dp com ícone ou prefixo («Ouvir», «A+ Letra maior» no Sénior).
+// Barra de separadores com scroll horizontal e pílula ativa deslizante suave.
+@Composable
+fun <T> SegmentedPillBar(
+    options : List<T>,
+    selected : T,
+    label : (T) -> String,
+    onSelect : (T) -> Unit,
+    modifier : Modifier = Modifier,
+) {
+    val colors = Uls.colors
+    val density = LocalDensity.current
+    val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
+    val activeIdx = options.indexOf(selected).coerceAtLeast(0)
+    val activeBounds = bounds[activeIdx]
+    val animOffset by animateDpAsState(
+        targetValue = activeBounds?.first ?: 0.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        label = "pillOffset"
+    )
+    val animWidth by animateDpAsState(
+        targetValue = activeBounds?.second ?: 0.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+        label = "pillWidth"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(Capsule)
+            .background(colors.fill)
+            .horizontalScroll(rememberScrollState())
+            .padding(4.dp)
+    ) {
+        if (activeBounds != null && animWidth > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .offset(x = animOffset)
+                    .width(animWidth)
+                    .height(44.dp)
+                    .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))
+                    .clip(Capsule)
+                    .background(colors.surface)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { index, option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .onGloballyPositioned { coords ->
+                            val xDp = with(density) { coords.positionInParent().x.toDp() }
+                            val wDp = with(density) { coords.size.width.toDp() }
+                            if (bounds[index] != (xDp to wDp)) {
+                                bounds[index] = xDp to wDp
+                            }
+                        }
+                        .clip(Capsule)
+                        .pressable(
+                            onClick = { onSelect(option) },
+                            role = Role.Tab,
+                            haptic = HapticFeedbackType.SegmentTick
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label(option),
+                        style = if (isSelected) Uls.type.sub.copy(fontWeight = FontWeight.SemiBold) else Uls.type.sub,
+                        color = if (isSelected) colors.ink else colors.ink2,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Cápsula de vidro de 44 dp (ou 31 dp compacta) com ícone ou prefixo («Ouvir», «A+ Letra maior»).
 @Composable
 fun GlassPill(
     text : String,
@@ -248,26 +395,92 @@ fun GlassPill(
     @DrawableRes icon : Int? = null,
     prefix : String? = null,
     selected : Boolean = false,
+    compact : Boolean = false,
+    iconTint : Color? = null,
 ) {
     val colors = Uls.colors
+    val height = if (compact) 31.dp else 44.dp
+    val hPad = if (compact) 12.dp else 16.dp
     Row(
         modifier = modifier
-            .height(44.dp)
+            .height(height)
             .glass(Capsule, strong = true)
             .clip(Capsule)
             .then(if (selected) Modifier.background(colors.accentTint) else Modifier)
-            .pressable(onClick = onClick, pressedScale = 0.95f)
+            .pressable(onClick = onClick, pressedScale = 0.965f)
             .semantics { this.selected = selected }
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = hPad),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = iconTint ?: colors.accent,
+                modifier = Modifier.size(if (compact) 15.dp else 20.dp)
+            )
         }
         if (prefix != null) {
-            Text(prefix, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+            Text(
+                prefix,
+                style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.Bold),
+                color = colors.ink
+            )
         }
-        Text(text, style = Uls.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
+        Text(
+            text,
+            style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.SemiBold),
+            color = colors.ink,
+            maxLines = 1,
+        )
+    }
+}
+
+// Pílula de leitura por voz que alterna entre «Ouvir» e «Parar» enquanto lê.
+@Composable
+fun SpeakPill(
+    speechText : String,
+    modifier : Modifier = Modifier,
+    compact : Boolean = false,
+) {
+    val speaking by Speaker.isSpeaking.collectAsState()
+    FixedTextSize {
+        GlassPill(
+            text = if (speaking) "Parar" else "Ouvir",
+            icon = if (speaking) R.drawable.ph_x_bold else R.drawable.ph_speaker_high_fill,
+            selected = speaking,
+            compact = compact,
+            onClick = { Speaker.speak(speechText) },
+            modifier = modifier,
+        )
+    }
+}
+
+// Botão circular discreto de áudio («Ouvir» / «Parar») para usar dentro de cartões ou barras.
+@Composable
+fun SpeakIconButton(
+    speechText : String,
+    modifier : Modifier = Modifier,
+) {
+    val colors = Uls.colors
+    val speaking by Speaker.isSpeaking.collectAsState()
+    Box(
+        modifier = modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (speaking) colors.accentTint else colors.fill)
+            .pressable(onClick = { Speaker.speak(speechText) }, pressedScale = 0.92f)
+            .semantics {
+                this.selected = speaking
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(if (speaking) R.drawable.ph_x_bold else R.drawable.ph_speaker_high_fill),
+            contentDescription = if (speaking) "Parar leitura" else "Ouvir resumo de hoje",
+            tint = if (speaking) colors.accent else colors.ink2,
+            modifier = Modifier.size(15.dp)
+        )
     }
 }
