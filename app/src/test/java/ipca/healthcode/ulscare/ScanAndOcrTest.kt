@@ -206,4 +206,40 @@ class ScanAndOcrTest {
         assertNotNull(dupStore.conflict.value)
         assertEquals("Paracetamol", dupStore.conflict.value?.existing?.activeIngredient)
     }
+
+    @Test
+    fun resetCaptureDesbloqueiaCamaraAoVoltarDaRevisaoParaCodigoEOcr() = runTest {
+        val scanStore = PendingScanDraftStore()
+        val cameraVm = ScanCameraViewModel(catalog, scanStore)
+        cameraVm.initMode(ScanMode.CODE)
+
+        val parsed = BarcodeParser.parse("(01)05600000000011(17)271231(10)B01", isDataMatrix = true)!!
+        var reviewCalls = 0
+        cameraVm.onBarcodeDetected(parsed) { reviewCalls += 1 }
+        assertEquals(1, reviewCalls)
+
+        // Sem resetCapture, uma segunda leitura imediata é ignorada para evitar abrir duas revisões.
+        cameraVm.onBarcodeDetected(parsed) { reviewCalls += 1 }
+        assertEquals(1, reviewCalls)
+
+        // Ao voltar da revisão («Tentar novamente» ou Voltar), ON_RESUME chama resetCapture().
+        cameraVm.resetCapture()
+        cameraVm.onBarcodeDetected(parsed) { reviewCalls += 1 }
+        assertEquals(2, reviewCalls)
+        assertFalse(cameraVm.uiState.value.isProcessing)
+
+        // Também nos modos Caixa/Receita: resetCapture limpa isProcessing e permite nova captura OCR.
+        cameraVm.setMode(ScanMode.BOX)
+        cameraVm.setProcessing(true)
+        cameraVm.onOcrTextRecognized("Losartan 50 mg\n1 comprimido de manhã") { reviewCalls += 1 }
+        assertEquals(3, reviewCalls)
+        assertFalse(cameraVm.uiState.value.isProcessing)
+
+        cameraVm.resetCapture()
+        cameraVm.setProcessing(true)
+        cameraVm.onOcrTextRecognized("Metformina 850 mg\n1 comprimido com o jantar") { reviewCalls += 1 }
+        assertEquals(4, reviewCalls)
+        assertFalse(cameraVm.uiState.value.isProcessing)
+        assertEquals("Metformina", scanStore.draft.value?.activeIngredient)
+    }
 }

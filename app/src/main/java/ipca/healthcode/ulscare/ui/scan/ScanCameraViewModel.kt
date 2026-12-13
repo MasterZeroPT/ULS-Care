@@ -58,6 +58,12 @@ class ScanCameraViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(error = null, isProcessing = false)
     }
 
+    // Reativa a leitura ao regressar de ScanReviewView («Tentar novamente» ou Voltar).
+    fun resetCapture() {
+        handledCapture = false
+        _uiState.value = _uiState.value.copy(isProcessing = false, error = null)
+    }
+
     fun reportFailure(message : String) {
         handledCapture = false
         _uiState.value = _uiState.value.copy(isProcessing = false, error = message)

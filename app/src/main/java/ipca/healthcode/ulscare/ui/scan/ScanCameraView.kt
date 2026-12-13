@@ -1,7 +1,9 @@
 package ipca.healthcode.ulscare.ui.scan
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
 import android.view.MotionEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -74,8 +76,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.ocr.LocalScanAnalyzer
@@ -85,6 +91,7 @@ import ipca.healthcode.ulscare.ui.components.PrimaryButton
 import ipca.healthcode.ulscare.ui.components.SecondaryButton
 import ipca.healthcode.ulscare.ui.components.UlsCard
 import ipca.healthcode.ulscare.ui.components.pressable
+import ipca.healthcode.ulscare.ui.lock.findActivity
 import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
@@ -116,6 +123,14 @@ fun ScanCameraView(
         )
     }
     var permissionRequested by remember { mutableStateOf(false) }
+
+    // Ao regressar de ScanReviewView («Tentar novamente» / Voltar) ou das Definições do Android,
+    // reativa a leitura da câmara e reavalia a permissão CAMERA.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.resetCapture()
+        hasCameraPermission =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -161,7 +176,22 @@ fun ScanCameraView(
     if (!hasCameraPermission) {
         CameraPermissionFallback(
             alreadyDenied = permissionRequested,
-            onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+            onRequestPermission = {
+                val activity = context.findActivity()
+                val permanentlyDenied = permissionRequested &&
+                    activity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+                if (permanentlyDenied) {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            "package:${context.packageName}".toUri()
+                        )
+                    )
+                } else {
+                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            },
             onPickFromGallery = openGallery,
             onManualEntry = onManualEntry,
             onBack = onBack,
@@ -453,10 +483,13 @@ private fun CameraPreviewSurface(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
         var cameraProvider : ProcessCameraProvider? = null
+        var disposed = false
 
         val listener = Runnable {
+            if (disposed) return@Runnable
             runCatching {
                 val provider = providerFuture.get()
+                if (disposed) return@Runnable
                 cameraProvider = provider
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
@@ -499,12 +532,15 @@ private fun CameraPreviewSurface(
                 boundCamera = camera
                 onCameraBound(camera, capture)
             }.onFailure {
-                onCameraError("Não foi possível abrir a câmara deste dispositivo. Pode escolher uma foto ou escrever à mão.")
+                if (!disposed) {
+                    onCameraError("Não foi possível abrir a câmara deste dispositivo. Pode escolher uma foto ou escrever à mão.")
+                }
             }
         }
 
         providerFuture.addListener(listener, mainExecutor)
         onDispose {
+            disposed = true
             runCatching { cameraProvider?.unbindAll() }
         }
     }
@@ -820,20 +856,27 @@ private fun ZoomOption(
     selected : Boolean,
     onClick : () -> Unit,
 ) {
+    // Alvo de toque mínimo de 48 dp mantendo a cápsula visual compacta de 36 dp.
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
-            .clip(Capsule)
-            .background(if (selected) UlsCameraColors.zoomSelectedBg else Color.Transparent)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .pressable(onClick = onClick, role = Role.Tab, pressedScale = 0.95f)
             .semantics { this.selected = selected },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = Uls.type.sub.copy(fontWeight = FontWeight.Bold),
-            color = if (selected) UlsCameraColors.zoomSelectedInk else UlsCameraColors.ink,
-        )
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                .clip(Capsule)
+                .background(if (selected) UlsCameraColors.zoomSelectedBg else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = Uls.type.sub.copy(fontWeight = FontWeight.Bold),
+                color = if (selected) UlsCameraColors.zoomSelectedInk else UlsCameraColors.ink,
+            )
+        }
     }
 }
 
