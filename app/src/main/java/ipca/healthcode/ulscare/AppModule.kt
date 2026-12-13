@@ -16,9 +16,11 @@ import dagger.hilt.components.SingletonComponent
 import ipca.healthcode.ulscare.database.AppDatabase
 import ipca.healthcode.ulscare.database.AppointmentDao
 import ipca.healthcode.ulscare.database.ChecklistDao
+import ipca.healthcode.ulscare.database.DatabaseTransactionRunner
 import ipca.healthcode.ulscare.database.IntakeDao
 import ipca.healthcode.ulscare.database.MedicationDao
 import ipca.healthcode.ulscare.database.QuestionDao
+import ipca.healthcode.ulscare.database.RoomTransactionRunner
 import ipca.healthcode.ulscare.reminders.AndroidReminderSync
 import ipca.healthcode.ulscare.reminders.ReminderSync
 import javax.inject.Singleton
@@ -70,6 +72,10 @@ object AppModule {
 
     @Provides
     fun checklistDao(db : AppDatabase) : ChecklistDao = db.checklistDao()
+
+    @Provides
+    @Singleton
+    fun transactionRunner(db : AppDatabase) : DatabaseTransactionRunner = RoomTransactionRunner(db)
 
     @Provides
     @Singleton

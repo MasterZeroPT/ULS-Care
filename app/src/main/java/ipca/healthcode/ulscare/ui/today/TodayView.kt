@@ -1,6 +1,7 @@
 package ipca.healthcode.ulscare.ui.today
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -403,7 +404,10 @@ private fun DoseHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(momentLabel, style = Uls.type.foot, color = colors.ink3)
-                SpeakIconButton(speechText = speechText)
+                SpeakIconButton(
+                    speechText = speechText,
+                    contentDescription = "Ouvir próxima toma",
+                )
             }
         }
 
@@ -465,12 +469,13 @@ private fun DoseHeroCard(
         AnimatedContent(
             targetState = intake,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(150))
+                ((fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith fadeOut(tween(150)))
+                    .using(SizeTransform(clip = false))
             },
             label = "doseActions"
         ) { currentIntake ->
             if (currentIntake == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton(
                         text = "Já tomei",
                         icon = R.drawable.ph_check_bold,

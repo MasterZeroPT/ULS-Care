@@ -118,10 +118,23 @@ fun Modifier.glass(
     }
 
     // Com «Reduzir transparências» ligado (glassEnabled = false), a superfície fica opaca.
-    // Durante transições de ecrã (glassEnabled = true, liveBlur = false), mantém o gradiente translúcido sem shader SkSL.
-    val lightStopScale = if (glassEnabled) (if (strong) 0.54f else 0.38f) else 0f
-    val lightVeilColor = if (glassEnabled) lightVeil.copy(alpha = if (strong) 0.44f else 0.30f) else colors.surface
-    val darkVeilColor = if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil
+    // Durante transições de ecrã (glassEnabled = true, liveBlur = false), compensa a ausência
+    // temporária do blur Haze aumentando a opacidade do véu para não "piscar" transparente.
+    val lightStopScale = when {
+        !glassEnabled -> 0f
+        liveBlur -> if (strong) 0.54f else 0.38f
+        else -> if (strong) 0.88f else 0.82f
+    }
+    val lightVeilColor = when {
+        !glassEnabled -> colors.surface
+        liveBlur -> lightVeil.copy(alpha = if (strong) 0.44f else 0.30f)
+        else -> lightVeil.copy(alpha = if (strong) 0.84f else 0.78f)
+    }
+    val darkVeilColor = when {
+        !glassEnabled -> colors.surface
+        liveBlur -> if (strong) darkVeil.copy(alpha = 0.56f) else darkVeil
+        else -> darkVeil.copy(alpha = if (strong) 0.88f else 0.82f)
+    }
     return m.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val rimStroke = Stroke(width = 1.dp.toPx())

@@ -36,6 +36,7 @@ class SettingsRepository @Inject constructor(
         val PIN_WAIT_UNTIL = longPreferencesKey("pin_wait_until")
         val DEMO_SEEDED = booleanPreferencesKey("demo_seeded")
         val SNOOZED_DOSES = stringPreferencesKey("snoozed_doses")
+        val STOCK_NOT_DEDUCTED_DOSES = stringPreferencesKey("stock_not_deducted_doses")
         val CLINICAL_ALLERGIES = stringPreferencesKey("clinical_allergies")
         val CLINICAL_SUPPLEMENTS = stringPreferencesKey("clinical_supplements")
     }
@@ -175,6 +176,28 @@ class SettingsRepository @Inject constructor(
     suspend fun clearSnoozes() {
         dataStore.edit { it.remove(Keys.SNOOZED_DOSES) }
     }
+
+    // Regista tomas marcadas quando o stock já estava a 0, evitando criar unidades fantasma ao desfazer.
+    suspend fun isStockNotDeducted(doseKey : String) : Boolean =
+        doseKey in decodeKeySet(dataStore.data.first()[Keys.STOCK_NOT_DEDUCTED_DOSES])
+
+    suspend fun setStockNotDeducted(doseKey : String, notDeducted : Boolean) {
+        dataStore.edit { prefs ->
+            val current = decodeKeySet(prefs[Keys.STOCK_NOT_DEDUCTED_DOSES]).toMutableSet()
+            val changed = if (notDeducted) current.add(doseKey) else current.remove(doseKey)
+            if (changed) {
+                if (current.isEmpty()) prefs.remove(Keys.STOCK_NOT_DEDUCTED_DOSES)
+                else prefs[Keys.STOCK_NOT_DEDUCTED_DOSES] = current.joinToString(";")
+            }
+        }
+    }
+
+    suspend fun clearStockNotDeducted() {
+        dataStore.edit { it.remove(Keys.STOCK_NOT_DEDUCTED_DOSES) }
+    }
+
+    private fun decodeKeySet(raw : String?) : Set<String> =
+        if (raw.isNullOrBlank()) emptySet() else raw.split(";").filter { it.isNotBlank() }.toSet()
 
     private fun decodeSnoozes(raw : String?) : Map<String, Long> {
         if (raw.isNullOrBlank()) return emptyMap()

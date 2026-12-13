@@ -76,6 +76,7 @@ object ReminderScheduler {
         medicationId : String,
         medicationName : String,
         dose : String,
+        date : String? = null,
         time : String,
         nowMillis : Long = System.currentTimeMillis(),
     ) {
@@ -86,6 +87,8 @@ object ReminderScheduler {
             medicationName = medicationName,
             dose = dose,
             time = time,
+            date = date,
+            isSnooze = true,
             snoozeSuffix = ":snooze",
         )
         scheduleExactOrFallback(alarmManager, snoozeTriggerMillis(nowMillis), pi)
@@ -135,7 +138,11 @@ object ReminderScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
         } else {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            try {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            } catch (_ : SecurityException) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
         }
     }
 
@@ -145,6 +152,8 @@ object ReminderScheduler {
         medicationName : String,
         dose : String,
         time : String,
+        date : String? = null,
+        isSnooze : Boolean = false,
         snoozeSuffix : String = "",
     ) : PendingIntent {
         val intent = Intent(context, ReminderReceiver::class.java).apply {
@@ -153,6 +162,8 @@ object ReminderScheduler {
             putExtra(ReminderReceiver.EXTRA_MEDICATION_NAME, medicationName)
             putExtra(ReminderReceiver.EXTRA_DOSE, dose)
             putExtra(ReminderReceiver.EXTRA_TIME, time)
+            if (!date.isNullOrBlank()) putExtra(ReminderReceiver.EXTRA_DATE, date)
+            if (isSnooze) putExtra(ReminderReceiver.EXTRA_IS_SNOOZE, true)
         }
         return PendingIntent.getBroadcast(
             context,

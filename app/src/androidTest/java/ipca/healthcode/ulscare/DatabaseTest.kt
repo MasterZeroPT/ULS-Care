@@ -86,6 +86,13 @@ class DatabaseTest {
         assertEquals(1, dayIntakes.size)
         assertEquals(IntakeStatus.TOMADA, dayIntakes.single().status)
 
+        // Editar a medicação via @Upsert não pode apagar o histórico de tomas (sem CASCADE).
+        db.medicationDao().upsert(MedicationEntity.fromModel(med.copy(dose = "1 comp. ao jantar", stockQty = 20)))
+        val afterEditIntakes = db.intakeDao().observeByDate("2026-12-12").first()
+        assertEquals(1, afterEditIntakes.size)
+        assertEquals(IntakeStatus.TOMADA, afterEditIntakes.single().status)
+        assertEquals("1 comp. ao jantar", db.medicationDao().getByIdOnce("m1")?.dose)
+
         // Consultas, dúvidas e checklists
         db.appointmentDao().upsert(
             AppointmentEntity.fromModel(

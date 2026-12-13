@@ -107,14 +107,15 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
 
     // OCR no telemóvel (versão bundled: funciona logo, mesmo sem rede)
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation(libs.mlkit.text.recognition)
     // Código DataMatrix / EAN-13 das caixas, também no telemóvel
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation(libs.mlkit.barcode.scanning)
 
     // Câmara: CameraX
-    implementation("androidx.camera:camera-camera2:1.5.1")
-    implementation("androidx.camera:camera-lifecycle:1.5.1")
-    implementation("androidx.camera:camera-view:1.5.1")
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
 
     // testes unitários de ViewModels e repositórios
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

@@ -27,6 +27,7 @@ data class UlsColors(
     val accentTint2 : Color,
     val onAccent : Color,
     val btnSecondaryBg : Color,
+    val btnSecondaryHeroBg : Color,
     val btnSecondaryFg : Color,
     val orange : Color,
     val orangeTint : Color,
@@ -41,6 +42,32 @@ data class UlsColors(
     val ringTealEnd : Color,
     val ringAmberStart : Color,
     val ringAmberEnd : Color,
+    val ringWell : Color,
+    val ringPlateTop : Color,
+    val ringPlateBottom : Color,
+    val ringDiscTop : Color,
+    val ringDiscBottom : Color,
+    val dialTop : Color,
+    val dialMid : Color,
+    val dialBottom : Color,
+    val dialBand : Color,
+    val dialTickLit : Color,
+    val dialTickWarn : Color,
+    val dialTickWarnMuted : Color,
+    val dialTickMajor : Color,
+    val dialTickMinor : Color,
+    val dialMarkerFill : Color,
+    val dialMarkerRing : Color,
+    val dockHint : Color,
+    val dockPillBg : Color,
+    val mapBg : Color,
+    val mapRoad : Color,
+    val settingsGreen : Color,
+    val settingsGray : Color,
+    val settingsOrange : Color,
+    val settingsBlue : Color,
+    val settingsTeal : Color,
+    val settingsRed : Color,
     val blue : Color,
     val sun : Color,
     val glass : Color,
@@ -49,6 +76,33 @@ data class UlsColors(
     val shadow : Color,
     val isDark : Boolean,
 )
+
+// Cores fixas da ilustração vetorial da caixa de medicamento (MedBoxArt).
+object UlsBoxArtColors {
+    val boxTop = Color(0xFFFFFFFF)
+    val boxBottom = Color(0xFFF1F5F3)
+    val boxBorder = Color(0xFFD0DDD6)
+    val dotHighlight = Color(0xD9FFFFFF)
+    val labelTitle = Color(0xFFD3DFD8)
+    val labelSubtitle = Color(0xFFE2EBE6)
+    val barcode = Color(0xFF899F95)
+}
+
+// Paleta escura do visor da câmara local (mockups claro-cam-code / claro-cam-box / claro-cam-rx).
+object UlsCameraColors {
+    val backdrop = Color(0xFF000000)
+    val codeBackdrop = Color(0xFF1A1814)
+    val viewfinderFallback = Color(0xFF23221F)
+    val scrim = Color(0xA6000000)
+    val controlBg = Color(0x4DFFFFFF)
+    val controlBgDark = Color(0x33FFFFFF)
+    val controlBorder = Color(0x2EFFFFFF)
+    val ink = Color(0xFFFFFFFF)
+    val inkSub = Color(0xCCFFFFFF)
+    val zoomPillBg = Color(0x73000000)
+    val zoomSelectedBg = Color(0xFFFFFFFF)
+    val zoomSelectedInk = Color(0xFF1C1D22)
+}
 
 val LightColors = UlsColors(
     bg = Color(0xFFF7F7FA),
@@ -69,6 +123,7 @@ val LightColors = UlsColors(
     accentTint2 = Color(0x2E0A7A64),
     onAccent = Color(0xFFFFFFFF),
     btnSecondaryBg = Color(0xFFEFEFF1),
+    btnSecondaryHeroBg = Color(0xFFF0F0F2),
     btnSecondaryFg = Color(0xFF1C1D22),
     orange = Color(0xFFC25E00),
     orangeTint = Color(0x24C25E00),
@@ -83,6 +138,32 @@ val LightColors = UlsColors(
     ringTealEnd = Color(0xFF1E9FB4),
     ringAmberStart = Color(0xFFFFAD4D),
     ringAmberEnd = Color(0xFFF08A24),
+    ringWell = Color(0xFFE2E3E3),
+    ringPlateTop = Color(0xFFFFFFFF),
+    ringPlateBottom = Color(0xFFFFFFFF),
+    ringDiscTop = Color(0xFFFFFFFF),
+    ringDiscBottom = Color(0xFFFFFFFF),
+    dialTop = Color(0xFFFFFFFF),
+    dialMid = Color(0xFFF3F4F6),
+    dialBottom = Color(0xFFE9EAED),
+    dialBand = Color(0xFFDADBDF),
+    dialTickLit = Color(0xFF1C1D22),
+    dialTickWarn = Color(0xFFF08A24),
+    dialTickWarnMuted = Color(0xFFF6C58F),
+    dialTickMajor = Color(0xFFA9AAAF),
+    dialTickMinor = Color(0xFFD3D4D8),
+    dialMarkerFill = Color(0xFFFFFFFF),
+    dialMarkerRing = Color(0xFFF08A24),
+    dockHint = Color(0xFF8A8B90),
+    dockPillBg = Color(0x2476768C),
+    mapBg = Color(0xFFEFECE4),
+    mapRoad = Color(0xFFFFFFFF),
+    settingsGreen = Color(0xFF34C46A),
+    settingsGray = Color(0xFF8E8E93),
+    settingsOrange = Color(0xFFFF8A3D),
+    settingsBlue = Color(0xFF3F7CF4),
+    settingsTeal = Color(0xFF2FB8A0),
+    settingsRed = Color(0xFFEF4444),
     blue = Color(0xFF5B86F2),
     sun = Color(0xFFF2B200),
     glass = Color(0x94FAFAFC),
@@ -111,6 +192,7 @@ val DarkColors = UlsColors(
     accentTint2 = Color(0x3D26B08F),
     onAccent = Color(0xFF07140F),
     btnSecondaryBg = Color(0x2926B08F),
+    btnSecondaryHeroBg = Color(0x2926B08F),
     btnSecondaryFg = Color(0xFF26B08F),
     orange = Color(0xFFFF9F43),
     orangeTint = Color(0x29FF9F43),
@@ -125,6 +207,32 @@ val DarkColors = UlsColors(
     ringTealEnd = Color(0xFF1E9FB4),
     ringAmberStart = Color(0xFFFFAD4D),
     ringAmberEnd = Color(0xFFF08A24),
+    ringWell = Color(0xFF17181B),
+    ringPlateTop = Color(0xFF33353C),
+    ringPlateBottom = Color(0xFF2A2C31),
+    ringDiscTop = Color(0xFF3A3C44),
+    ringDiscBottom = Color(0xFF2F3137),
+    dialTop = Color(0xFF2B2D33),
+    dialMid = Color(0xFF18191D),
+    dialBottom = Color(0xFF111215),
+    dialBand = Color(0xFF000000),
+    dialTickLit = Color(0xFFF2F2F4),
+    dialTickWarn = Color(0xFFF59A3C),
+    dialTickWarnMuted = Color(0xFF6A4A2A),
+    dialTickMajor = Color(0xFF6B6D75),
+    dialTickMinor = Color(0xFF3A3C43),
+    dialMarkerFill = Color(0xFF1C1D22),
+    dialMarkerRing = Color(0xFFF59A3C),
+    dockHint = Color(0xFFA6A9B0),
+    dockPillBg = Color(0x1FFFFFFF),
+    mapBg = Color(0xFF33353C),
+    mapRoad = Color(0xFF2C2E34),
+    settingsGreen = Color(0xFF34C46A),
+    settingsGray = Color(0xFF8E8E93),
+    settingsOrange = Color(0xFFFF8A3D),
+    settingsBlue = Color(0xFF3F7CF4),
+    settingsTeal = Color(0xFF2FB8A0),
+    settingsRed = Color(0xFFEF4444),
     blue = Color(0xFF5C9DFF),
     sun = Color(0xFFFFC933),
     glass = Color(0x8C3A3C43),
@@ -154,6 +262,7 @@ fun UlsColors.forKids() : UlsColors {
         accentTint = Color(0x295B8DEF),
         accentTint2 = Color(0x3D5B8DEF),
         btnSecondaryBg = Color(0x295B8DEF),
+        btnSecondaryHeroBg = Color(0x295B8DEF),
         btnSecondaryFg = Color(0xFF5B8DEF),
         onAccent = Color(0xFFFFFFFF),
     )

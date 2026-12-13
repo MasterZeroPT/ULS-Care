@@ -142,6 +142,48 @@ class BoxesViewModelsTest {
     }
 
     @Test
+    fun editarCaixaPreservaFormaAlertaFotoCodigoBarrasEOrigem() = runTest {
+        val medDao = FakeMedicationDao()
+        val clock = FakeClock()
+        val sync = FakeReminderSync()
+        val medRepo = MedicationRepository(medDao, clock, sync)
+        val draftStore = PendingMedicationDraftStore()
+
+        val original = Medication(
+            id = "m-orig",
+            name = "Paracetamol · Caixa C",
+            activeIngredient = "Paracetamol",
+            strength = "500 mg",
+            purpose = "Dor ou febre",
+            form = "Comprimido ranhurado",
+            dose = "1 comp. se dor",
+            asNeeded = true,
+            stockQty = 8,
+            stockAlertAt = 4,
+            photoText = "OCR caixa original",
+            barcodeGtin = "5601234567890",
+            source = "Receita SNS 24 · conferida a 01 nov",
+            createdAt = 12345L,
+        )
+        medRepo.save(original)
+
+        val editVm = AddEditMedicationViewModel(medRepo, draftStore)
+        editVm.loadIfEditing(original.id)
+        editVm.updateStockQty("12")
+        var saved = false
+        editVm.save(onSaved = { saved = true }, onDuplicate = {})
+
+        assertTrue(saved)
+        val updated = medDao.getByIdOnce(original.id)!!.toModel()
+        assertEquals(12, updated.stockQty)
+        assertEquals("Comprimido ranhurado", updated.form)
+        assertEquals(4, updated.stockAlertAt)
+        assertEquals("OCR caixa original", updated.photoText)
+        assertEquals("5601234567890", updated.barcodeGtin)
+        assertEquals("Receita SNS 24 · conferida a 01 nov", updated.source)
+    }
+
+    @Test
     fun questionRepositoryNaoDuplicaDuvidaPendenteComMesmoTextoEContexto() = runTest {
         val questionDao = FakeQuestionDao()
         val clock = FakeClock()

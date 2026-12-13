@@ -169,10 +169,7 @@ fun SecondaryButton(
     val minH = if (compact) 31.dp else Uls.metrics.controlHeight
     val hPad = if (compact) 16.dp else 18.dp
     val vPad = if (compact) 5.dp else 12.dp
-    val bg = when {
-        !colors.isDark && inHero -> Color(0xFFF0F0F2)
-        else -> colors.btnSecondaryBg
-    }
+    val bg = if (inHero) colors.btnSecondaryHeroBg else colors.btnSecondaryBg
     val fg = tint ?: colors.btnSecondaryFg
     val style = if (compact) Uls.type.button.copy(fontSize = 15.sp) else Uls.type.button
     Row(
@@ -401,39 +398,46 @@ fun GlassPill(
     val colors = Uls.colors
     val height = if (compact) 31.dp else 44.dp
     val hPad = if (compact) 12.dp else 16.dp
-    Row(
+    // Garante alvo de toque >= 48 dp mantendo a cápsula visual de 31 dp / 44 dp do mockup.
+    Box(
         modifier = modifier
-            .height(height)
-            .glass(Capsule, strong = true)
-            .clip(Capsule)
-            .then(if (selected) Modifier.background(colors.accentTint) else Modifier)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .pressable(onClick = onClick, pressedScale = 0.965f)
-            .semantics { this.selected = selected }
-            .padding(horizontal = hPad),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .semantics { this.selected = selected },
+        contentAlignment = Alignment.Center
     ) {
-        if (icon != null) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = iconTint ?: colors.accent,
-                modifier = Modifier.size(if (compact) 15.dp else 20.dp)
-            )
-        }
-        if (prefix != null) {
+        Row(
+            modifier = Modifier
+                .height(height)
+                .glass(Capsule, strong = true)
+                .clip(Capsule)
+                .then(if (selected) Modifier.background(colors.accentTint) else Modifier)
+                .padding(horizontal = hPad),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = null,
+                    tint = iconTint ?: colors.accent,
+                    modifier = Modifier.size(if (compact) 15.dp else 20.dp)
+                )
+            }
+            if (prefix != null) {
+                Text(
+                    prefix,
+                    style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.Bold),
+                    color = colors.ink
+                )
+            }
             Text(
-                prefix,
-                style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.Bold),
-                color = colors.ink
+                text,
+                style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.SemiBold),
+                color = colors.ink,
+                maxLines = 1,
             )
         }
-        Text(
-            text,
-            style = (if (compact) Uls.type.sub else Uls.type.bodyStrong).copy(fontWeight = FontWeight.SemiBold),
-            color = colors.ink,
-            maxLines = 1,
-        )
     }
 }
 
@@ -457,30 +461,37 @@ fun SpeakPill(
     }
 }
 
-// Botão circular discreto de áudio («Ouvir» / «Parar») para usar dentro de cartões ou barras.
+// Botão circular discreto de áudio («Ouvir» / «Parar») com alvo de toque mínimo de 48 dp.
 @Composable
 fun SpeakIconButton(
     speechText : String,
     modifier : Modifier = Modifier,
+    contentDescription : String = "Ouvir",
 ) {
     val colors = Uls.colors
     val speaking by Speaker.isSpeaking.collectAsState()
     Box(
         modifier = modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(if (speaking) colors.accentTint else colors.fill)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .pressable(onClick = { Speaker.speak(speechText) }, pressedScale = 0.92f)
             .semantics {
                 this.selected = speaking
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            painterResource(if (speaking) R.drawable.ph_x_bold else R.drawable.ph_speaker_high_fill),
-            contentDescription = if (speaking) "Parar leitura" else "Ouvir resumo de hoje",
-            tint = if (speaking) colors.accent else colors.ink2,
-            modifier = Modifier.size(15.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(if (speaking) colors.accentTint else colors.fill),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(if (speaking) R.drawable.ph_x_bold else R.drawable.ph_speaker_high_fill),
+                contentDescription = if (speaking) "Parar leitura" else contentDescription,
+                tint = if (speaking) colors.accent else colors.ink2,
+                modifier = Modifier.size(15.dp)
+            )
+        }
     }
 }

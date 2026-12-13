@@ -323,7 +323,7 @@ private fun QuestionField(
                         Text(
                             txt,
                             style = Uls.type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
-                            color = if (colors.isDark) colors.ink2 else Color(0xFF8A8B90),
+                            color = colors.dockHint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -375,7 +375,7 @@ private fun TabBar(
                     .width(tabWidth)
                     .fillMaxHeight()
                     .clip(Capsule)
-                    .background(if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color(0x2476768C))
+                    .background(colors.dockPillBg)
             )
         }
         Row(Modifier.fillMaxSize()) {

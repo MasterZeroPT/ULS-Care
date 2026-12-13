@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.Uls
+import ipca.healthcode.ulscare.ui.theme.UlsBoxArtColors
 import ipca.healthcode.ulscare.ui.theme.UlsShapes
 import kotlin.math.PI
 import kotlin.math.cos
@@ -91,23 +92,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val BevelEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-
-// Valores cromáticos dos componentes gráficos do mockup (sulco bevel e svgMedBox).
-private object BevelRingPalette {
-    val lightWell = Color(0xFFE2E3E3)
-    val darkDiscTop = Color(0xFF3A3C44)
-    val darkDiscBottom = Color(0xFF2F3137)
-}
-
-private object MedBoxPalette {
-    val boxTop = Color(0xFFFFFFFF)
-    val boxBottom = Color(0xFFF1F5F3)
-    val boxBorder = Color(0xFFD0DDD6)
-    val dotHighlight = Color(0xD9FFFFFF)
-    val labelTitle = Color(0xFFD3DFD8)
-    val labelSubtitle = Color(0xFFE2EBE6)
-    val barcode = Color(0xFF899F95)
-}
 
 // Anel bevel 106 dp do mockup (prato exterior, sulco fundo, arco gradiente, disco elevado).
 @Composable
@@ -142,7 +126,7 @@ fun AdherenceRing(
         },
         label = "ring"
     )
-    val wellColor = if (colors.isDark) colors.well else BevelRingPalette.lightWell
+    val wellColor = colors.ringWell
 
     Column(
         modifier = modifier
@@ -170,8 +154,7 @@ fun AdherenceRing(
                     )
                     .clip(CircleShape)
                     .background(
-                        if (colors.isDark) Brush.verticalGradient(listOf(Color(0xFF33353C), Color(0xFF2A2C31)))
-                        else Brush.verticalGradient(listOf(colors.surface, colors.surface))
+                        Brush.verticalGradient(listOf(colors.ringPlateTop, colors.ringPlateBottom))
                     )
                     .border(
                         0.5.dp,
@@ -234,7 +217,7 @@ fun AdherenceRing(
                     )
                     .clip(CircleShape)
                     .background(
-                        if (colors.isDark) Brush.verticalGradient(listOf(BevelRingPalette.darkDiscTop, BevelRingPalette.darkDiscBottom))
+                        if (colors.isDark) Brush.verticalGradient(listOf(colors.ringDiscTop, colors.ringDiscBottom))
                         else Brush.verticalGradient(listOf(colors.surface, colors.surface2))
                     )
                     .innerShadow(
@@ -304,8 +287,8 @@ fun MedBoxArt(
             .size(width = width, height = height)
             .dropShadow(boxShape, Shadow(radius = 10.dp, color = Color.Black.copy(alpha = 0.10f), offset = DpOffset(0.dp, 5.dp)))
             .clip(boxShape)
-            .background(Brush.verticalGradient(listOf(MedBoxPalette.boxTop, MedBoxPalette.boxBottom)))
-            .border(1.2.dp, MedBoxPalette.boxBorder, boxShape)
+            .background(Brush.verticalGradient(listOf(UlsBoxArtColors.boxTop, UlsBoxArtColors.boxBottom)))
+            .border(1.2.dp, UlsBoxArtColors.boxBorder, boxShape)
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val sx = size.width / 80f
@@ -313,16 +296,16 @@ fun MedBoxArt(
             // Faixa de cor no topo
             drawRect(color = bandColor, topLeft = Offset.Zero, size = Size(size.width, 22f * sy))
             // Ponto branco
-            drawCircle(color = MedBoxPalette.dotHighlight, radius = 4f * sx, center = Offset(14f * sx, 11f * sy))
+            drawCircle(color = UlsBoxArtColors.dotHighlight, radius = 4f * sx, center = Offset(14f * sx, 11f * sy))
             // Linhas do rótulo
             drawRoundRect(
-                color = MedBoxPalette.labelTitle,
+                color = UlsBoxArtColors.labelTitle,
                 topLeft = Offset(10f * sx, 33f * sy),
                 size = Size(58f * sx, 6f * sy),
                 cornerRadius = CornerRadius(3f * sx, 3f * sy)
             )
             drawRoundRect(
-                color = MedBoxPalette.labelSubtitle,
+                color = UlsBoxArtColors.labelSubtitle,
                 topLeft = Offset(10f * sx, 43f * sy),
                 size = Size(42f * sx, 5f * sy),
                 cornerRadius = CornerRadius(2.5f * sx, 2.5f * sy)
@@ -339,7 +322,7 @@ fun MedBoxArt(
             barOffsets.forEach { bx ->
                 val x = (50f + bx) * sx
                 drawLine(
-                    color = MedBoxPalette.barcode,
+                    color = UlsBoxArtColors.barcode,
                     start = Offset(x, 57f * sy),
                     end = Offset(x, 67f * sy),
                     strokeWidth = 1.5f * sx
@@ -481,9 +464,9 @@ fun StockDial(
         val discCenter = Offset(cx, cy - radius + 2f * radius * 0.20f)
         drawCircle(
             brush = Brush.radialGradient(
-                0f to if (dark) Color(0xFF2B2D33) else Color(0xFFFFFFFF),
-                0.72f to if (dark) Color(0xFF18191D) else Color(0xFFF3F4F6),
-                1f to if (dark) Color(0xFF111215) else Color(0xFFE9EAED),
+                0f to colors.dialTop,
+                0.72f to colors.dialMid,
+                1f to colors.dialBottom,
                 center = discCenter,
                 radius = radius * 1.6f
             ),
@@ -495,7 +478,7 @@ fun StockDial(
         drawCircle(
             brush = Brush.radialGradient(
                 0.86f to Color.Transparent,
-                1f to (if (dark) Color.Black else Color(0xFFDADBDF)).copy(alpha = 0.90f),
+                1f to colors.dialBand.copy(alpha = 0.90f),
                 center = Offset(cx, cy),
                 radius = radius
             ),
@@ -526,11 +509,11 @@ fun StockDial(
             val lit = v >= 0f && v <= animDays
             val warn = v >= 0f && v <= 7f
             val strokeColor = when {
-                lit && warn -> if (dark) Color(0xFFF59A3C) else Color(0xFFF08A24)
-                lit -> if (dark) Color(0xFFF2F2F4) else Color(0xFF1C1D22)
-                warn -> if (dark) Color(0xFF6A4A2A) else Color(0xFFF6C58F)
-                major -> if (dark) Color(0xFF6B6D75) else Color(0xFFA9AAAF)
-                else -> if (dark) Color(0xFF3A3C43) else Color(0xFFD3D4D8)
+                lit && warn -> colors.dialTickWarn
+                lit -> colors.dialTickLit
+                warn -> colors.dialTickWarnMuted
+                major -> colors.dialTickMajor
+                else -> colors.dialTickMinor
             }.copy(alpha = fade)
             drawLine(
                 color = strokeColor,
@@ -583,7 +566,7 @@ fun StockDial(
         val numTop = baselineY - numLayout.firstBaseline
         val numCenter = Offset(cx, numTop + numLayout.size.height / 2f)
         val numScale = 0.90f + 0.10f * numReveal
-        val dotColor = if (dark) Color(0xFFF2F2F4) else Color(0xFF1C1D22)
+        val dotColor = colors.dialTickLit
         val pitch = 6.2f * scale
         val dotRadius = 2.25f * scale
         val glyphBounds = Rect(
@@ -636,12 +619,12 @@ fun StockDial(
             center = markPos + Offset(0f, 2.2f * scale)
         )
         drawCircle(
-            color = if (dark) Color(0xFF1C1D22) else Color.White,
+            color = colors.dialMarkerFill,
             radius = markR,
             center = markPos
         )
         drawCircle(
-            color = if (dark) Color(0xFFF59A3C) else Color(0xFFF08A24),
+            color = colors.dialMarkerRing,
             radius = markR,
             center = markPos,
             style = Stroke(width = 3.5f * scale)

@@ -40,14 +40,16 @@ class ReminderReceiver : BroadcastReceiver() {
         val time = intent.getStringExtra(EXTRA_TIME) ?: return
         val medName = intent.getStringExtra(EXTRA_MEDICATION_NAME).orEmpty()
         val dose = intent.getStringExtra(EXTRA_DOSE).orEmpty()
+        val doseDate = intent.getStringExtra(EXTRA_DATE)?.takeIf { it.isNotBlank() } ?: clock.todayDate()
+        val isSnooze = intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 when (action) {
-                    ACTION_ALARM -> handleAlarm(context, medId, medName, dose, time)
-                    ACTION_TAKE_DOSE -> handleTake(context, medId, time)
-                    ACTION_SNOOZE_DOSE -> handleSnooze(context, medId, medName, dose, time)
+                    ACTION_ALARM -> handleAlarm(context, medId, medName, dose, doseDate, time, isSnooze)
+                    ACTION_TAKE_DOSE -> handleTake(context, medId, doseDate, time)
+                    ACTION_SNOOZE_DOSE -> handleSnooze(context, medId, medName, dose, doseDate, time)
                 }
             } finally {
                 pendingResult.finish()
@@ -60,37 +62,41 @@ class ReminderReceiver : BroadcastReceiver() {
         medId : String,
         fallbackName : String,
         fallbackDose : String,
+        doseDate : String,
         time : String,
+        isSnooze : Boolean,
     ) {
         val med = medicationDao.getByIdOnce(medId)?.toModel() ?: return
         if (med.status != MedicationStatus.ATIVO || med.asNeeded || time !in med.times) return
 
-        // Reagenda o alarme do dia seguinte (alarmes exatos são one-shot).
-        val nextDayMillis = ReminderScheduler.nextTriggerMillis(clock.nowMillis() + 60_000L, time)
-        if (nextDayMillis != null) {
-            ReminderScheduler.scheduleOccurrence(
-                context = context,
-                medicationId = med.id,
-                medicationName = med.activeIngredient.ifBlank { med.name },
-                dose = med.dose,
-                time = time,
-                triggerAtMillis = nextDayMillis,
-            )
+        // Reagenda o alarme do dia seguinte apenas no disparo diário (no snooze o dia seguinte já está agendado).
+        if (!isSnooze) {
+            val nextDayMillis = ReminderScheduler.nextTriggerMillis(clock.nowMillis() + 60_000L, time)
+            if (nextDayMillis != null) {
+                ReminderScheduler.scheduleOccurrence(
+                    context = context,
+                    medicationId = med.id,
+                    medicationName = med.activeIngredient.ifBlank { med.name },
+                    dose = med.dose,
+                    time = time,
+                    triggerAtMillis = nextDayMillis,
+                )
+            }
         }
 
-        val today = clock.todayDate()
-        if (intakeDao.getByKeyOnce(medId, today, time) != null) return
+        if (intakeDao.getByKeyOnce(medId, doseDate, time) != null) return
 
         showNotification(
             context = context,
             medId = medId,
             medName = med.activeIngredient.ifBlank { fallbackName.ifBlank { med.name } },
             dose = med.dose.ifBlank { fallbackDose },
+            doseDate = doseDate,
             time = time,
         )
     }
 
-    private suspend fun handleTake(context : Context, medId : String, time : String) {
+    private suspend fun handleTake(context : Context, medId : String, doseDate : String, time : String) {
         val med = medicationDao.getByIdOnce(medId)?.toModel()
         if (med == null || med.status != MedicationStatus.ATIVO || med.asNeeded || time !in med.times) {
             cancelNotification(context, medId, time)
@@ -98,7 +104,7 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         intakeRepository.register(
             medicationId = medId,
-            date = clock.todayDate(),
+            date = doseDate,
             time = time,
             status = IntakeStatus.TOMADA,
             registeredBy = "Notificação",
@@ -111,20 +117,20 @@ class ReminderReceiver : BroadcastReceiver() {
         medId : String,
         @Suppress("UNUSED_PARAMETER") medName : String,
         @Suppress("UNUSED_PARAMETER") dose : String,
+        doseDate : String,
         time : String,
     ) {
         val med = medicationDao.getByIdOnce(medId)?.toModel()
-        val today = clock.todayDate()
         if (med == null ||
             med.status != MedicationStatus.ATIVO ||
             med.asNeeded ||
             time !in med.times ||
-            intakeDao.getByKeyOnce(medId, today, time) != null
+            intakeDao.getByKeyOnce(medId, doseDate, time) != null
         ) {
             cancelNotification(context, medId, time)
             return
         }
-        intakeRepository.snooze20Min(medicationId = medId, date = today, time = time)
+        intakeRepository.snooze20Min(medicationId = medId, date = doseDate, time = time)
         cancelNotification(context, medId, time)
     }
 
@@ -133,6 +139,7 @@ class ReminderReceiver : BroadcastReceiver() {
         medId : String,
         medName : String,
         dose : String,
+        doseDate : String,
         time : String,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -151,8 +158,8 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val takePi = actionPendingIntent(context, ACTION_TAKE_DOSE, medId, medName, dose, time, 1)
-        val snoozePi = actionPendingIntent(context, ACTION_SNOOZE_DOSE, medId, medName, dose, time, 2)
+        val takePi = actionPendingIntent(context, ACTION_TAKE_DOSE, medId, medName, dose, doseDate, time, 1)
+        val snoozePi = actionPendingIntent(context, ACTION_SNOOZE_DOSE, medId, medName, dose, doseDate, time, 2)
 
         // RGPD: no ecrã bloqueado não mostra o nome do medicamento.
         val publicNotification = NotificationCompat.Builder(context, NotificationChannels.DOSES_CHANNEL_ID)
@@ -185,6 +192,7 @@ class ReminderReceiver : BroadcastReceiver() {
         medId : String,
         medName : String,
         dose : String,
+        doseDate : String,
         time : String,
         salt : Int,
     ) : PendingIntent {
@@ -193,6 +201,7 @@ class ReminderReceiver : BroadcastReceiver() {
             putExtra(EXTRA_MEDICATION_ID, medId)
             putExtra(EXTRA_MEDICATION_NAME, medName)
             putExtra(EXTRA_DOSE, dose)
+            putExtra(EXTRA_DATE, doseDate)
             putExtra(EXTRA_TIME, time)
         }
         return PendingIntent.getBroadcast(
@@ -215,7 +224,9 @@ class ReminderReceiver : BroadcastReceiver() {
         const val EXTRA_MEDICATION_ID = "medication_id"
         const val EXTRA_MEDICATION_NAME = "medication_name"
         const val EXTRA_DOSE = "dose"
+        const val EXTRA_DATE = "date"
         const val EXTRA_TIME = "time"
+        const val EXTRA_IS_SNOOZE = "is_snooze"
 
         fun notificationId(medId : String, time : String) : Int =
             ReminderScheduler.requestCode("notif|$medId|$time")
