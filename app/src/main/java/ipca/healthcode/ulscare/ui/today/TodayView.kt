@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -667,13 +668,13 @@ private fun LeafletCarouselDeck(
                 modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val tip = tips[page]
-                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                val scale = 1f - 0.04f * pageOffset.coerceIn(0f, 1f)
                 UlsCard(
                     onClick = { onOpenGuide(tip.guideId) },
                     shape = SquircleShape(24.dp),
                     contentPadding = 16.dp,
                     modifier = Modifier.graphicsLayer {
+                        val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                        val scale = 1f - 0.04f * pageOffset.coerceIn(0f, 1f)
                         scaleX = scale
                         scaleY = scale
                     }
@@ -727,13 +728,14 @@ private fun LeafletCarouselDeck(
             }
         }
         Spacer(Modifier.height(4.dp))
+        val activePage by remember { derivedStateOf { pagerState.currentPage } }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(tips.size) { index ->
-                val active = index == pagerState.currentPage
+                val active = index == activePage
                 Box(
                     Modifier
                         .padding(horizontal = 3.dp)

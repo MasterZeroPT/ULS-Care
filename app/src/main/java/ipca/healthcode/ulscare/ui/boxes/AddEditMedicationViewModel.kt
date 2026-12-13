@@ -14,6 +14,7 @@ import ipca.healthcode.ulscare.toMinutesOfDay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 data class AddEditMedicationViewState(
@@ -136,7 +137,7 @@ class AddEditMedicationViewModel @Inject constructor(
             _uiState.value = s.copy(error = "Escreva a hora no formato HH:mm (ex.: 14:30).")
             return
         }
-        val formatted = "%02d:%02d".format(mins / 60, mins % 60)
+        val formatted = "%02d:%02d".format(Locale.ROOT, mins / 60, mins % 60)
         _uiState.value = s.copy(
             times = (s.times + formatted).distinct().sorted(),
             newTimeInput = "",

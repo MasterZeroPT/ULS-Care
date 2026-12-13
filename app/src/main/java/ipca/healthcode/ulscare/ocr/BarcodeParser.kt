@@ -1,5 +1,7 @@
 package ipca.healthcode.ulscare.ocr
 
+import java.util.Locale
+
 enum class BarcodeKind {
     GS1_DATAMATRIX,
     EAN_13,
@@ -169,7 +171,7 @@ object BarcodeParser {
         val mm = yymmdd.substring(2, 4).toIntOrNull() ?: return null
         val dd = yymmdd.substring(4, 6).toIntOrNull() ?: return null
         if (mm !in 1..12 || dd !in 0..31) return null
-        return "%02d/20%02d".format(mm, yy)
+        return "%02d/20%02d".format(Locale.ROOT, mm, yy)
     }
 
     // Validação padrão do dígito de controlo GS1 (EAN-13 / GTIN-14).

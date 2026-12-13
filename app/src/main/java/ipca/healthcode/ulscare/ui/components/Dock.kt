@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
@@ -363,7 +365,7 @@ private fun TabBar(
     ) {
         val tabWidth = maxWidth / tabs.size
         val index = tabs.indexOf(current).coerceAtLeast(0)
-        val offset by animateDpAsState(
+        val offset = animateDpAsState(
             targetValue = tabWidth * index,
             animationSpec = if (Uls.metrics.reduceMotion) tween(0) else spring(dampingRatio = 0.82f, stiffness = 500f),
             label = "tab"
@@ -371,7 +373,7 @@ private fun TabBar(
         if (current != null) {
             Box(
                 modifier = Modifier
-                    .offset(x = offset)
+                    .offset { IntOffset(offset.value.roundToPx(), 0) }
                     .width(tabWidth)
                     .fillMaxHeight()
                     .clip(Capsule)
@@ -450,7 +452,7 @@ fun PlusMenu(
     } else {
         Uls.colors.surface2
     }
-    var rootWidthPx by remember { mutableStateOf(0f) }
+    var rootWidthPx by remember { mutableFloatStateOf(0f) }
     val origin = remember(visible, rootWidthPx) {
         val bounds = plusBoundsProvider()
         if (bounds != Rect.Zero && rootWidthPx > 0f) {

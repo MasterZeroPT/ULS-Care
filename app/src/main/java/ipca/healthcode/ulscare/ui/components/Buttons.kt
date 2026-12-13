@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.ui.theme.Uls
@@ -259,14 +260,14 @@ fun <T> SegmentedPicker(
         val gap = 3.dp
         val itemWidth = (maxWidth - gap * (count - 1)) / count
         val idx = options.indexOf(selected).coerceAtLeast(0)
-        val pillOffset by animateDpAsState(
+        val pillOffset = animateDpAsState(
             targetValue = (itemWidth + gap) * idx,
             animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
             label = "pickerOffset"
         )
         Box(
             modifier = Modifier
-                .offset(x = pillOffset)
+                .offset { IntOffset(pillOffset.value.roundToPx(), 0) }
                 .width(itemWidth)
                 .height(44.dp)
                 .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))
@@ -318,7 +319,7 @@ fun <T> SegmentedPillBar(
     val bounds = remember { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val activeIdx = options.indexOf(selected).coerceAtLeast(0)
     val activeBounds = bounds[activeIdx]
-    val animOffset by animateDpAsState(
+    val animOffset = animateDpAsState(
         targetValue = activeBounds?.first ?: 0.dp,
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
         label = "pillOffset"
@@ -340,7 +341,7 @@ fun <T> SegmentedPillBar(
         if (activeBounds != null && animWidth > 0.dp) {
             Box(
                 modifier = Modifier
-                    .offset(x = animOffset)
+                    .offset { IntOffset(animOffset.value.roundToPx(), 0) }
                     .width(animWidth)
                     .height(44.dp)
                     .shadow(2.dp, Capsule, ambientColor = colors.shadow.copy(alpha = 0.10f), spotColor = colors.shadow.copy(alpha = 0.12f))

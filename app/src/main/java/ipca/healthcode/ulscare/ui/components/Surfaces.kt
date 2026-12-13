@@ -43,6 +43,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
@@ -215,7 +216,7 @@ fun ToggleRow(
 @Composable
 fun UlsSwitch(checked : Boolean, modifier : Modifier = Modifier) {
     val colors = Uls.colors
-    val knobX by animateDpAsState(
+    val knobX = animateDpAsState(
         targetValue = if (checked) 22.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f),
         label = "switch"
@@ -237,7 +238,7 @@ fun UlsSwitch(checked : Boolean, modifier : Modifier = Modifier) {
     ) {
         Box(
             Modifier
-                .offset(x = knobX)
+                .offset { IntOffset(knobX.value.roundToPx(), 0) }
                 .size(width = 37.dp, height = 24.dp)
                 .shadow(3.dp, Capsule, ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.15f))
                 .background(Color.White, Capsule)

@@ -403,17 +403,16 @@ fun StockDial(
     }
     val clamped = days.coerceIn(0, 30)
     // Progresso dos traços em sequência (i * 14 ms até ~1700 ms) + marcador
-    val animProgress by animateFloatAsState(
+    val animProgress = animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
         animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 1200, easing = BevelEase),
         label = "stockDialSweep"
     )
-    val numReveal by animateFloatAsState(
+    val numReveal = animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
         animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 900, delayMillis = 120, easing = BevelEase),
         label = "stockDialNumber"
     )
-    val animDays = clamped * animProgress
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val displayFont = Uls.type.display.fontFamily
@@ -436,6 +435,8 @@ fun StockDial(
             .aspectRatio(402f / 290f)
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
+        val animDays = clamped * animProgress.value
+        val reveal = numReveal.value
         val w = size.width
         val scale = w / 402f
         val cx = w / 2f
@@ -565,7 +566,7 @@ fun StockDial(
         val numLeft = cx - numLayout.size.width / 2f
         val numTop = baselineY - numLayout.firstBaseline
         val numCenter = Offset(cx, numTop + numLayout.size.height / 2f)
-        val numScale = 0.90f + 0.10f * numReveal
+        val numScale = 0.90f + 0.10f * reveal
         val dotColor = colors.dialTickLit
         val pitch = 6.2f * scale
         val dotRadius = 2.25f * scale
@@ -589,7 +590,7 @@ fun StockDial(
                 for (col in startCol..endCol) {
                     val dotX = col * pitch + pitch / 2f
                     drawCircle(
-                        color = dotColor.copy(alpha = numReveal),
+                        color = dotColor.copy(alpha = reveal),
                         radius = dotRadius,
                         center = Offset(dotX, dotY),
                     )
