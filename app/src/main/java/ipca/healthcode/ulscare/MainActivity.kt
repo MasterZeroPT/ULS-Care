@@ -83,6 +83,7 @@ import ipca.healthcode.ulscare.ui.components.BoundsRef
 import ipca.healthcode.ulscare.ui.components.Dock
 import ipca.healthcode.ulscare.ui.components.DockCollapseState
 import ipca.healthcode.ulscare.ui.components.LocalDockCollapseState
+import ipca.healthcode.ulscare.ui.components.LocalGlassHighLegibility
 import ipca.healthcode.ulscare.ui.components.LocalGlassLiveBlur
 import ipca.healthcode.ulscare.ui.components.LocalHazeState
 import ipca.healthcode.ulscare.ui.components.PlusMenu
@@ -150,13 +151,16 @@ class MainActivity : FragmentActivity() {
                 }
                 ULSCareTheme(settings = current) {
                     // ícones da barra de estado escuros no tema claro e claros no escuro
+                    // (e sempre claros sobre CallReminder ou ScanCamera que têm fundo escuro).
                     val dark = Uls.colors.isDark
-                    LaunchedEffect(dark) {
+                    var forceDarkStatusBar by remember { mutableStateOf(false) }
+                    LaunchedEffect(dark, forceDarkStatusBar) {
                         val transparent = android.graphics.Color.TRANSPARENT
+                        val lightIcons = dark || forceDarkStatusBar
                         enableEdgeToEdge(
-                            statusBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                            statusBarStyle = if (lightIcons) SystemBarStyle.dark(transparent)
                                 else SystemBarStyle.light(transparent, transparent),
-                            navigationBarStyle = if (dark) SystemBarStyle.dark(transparent)
+                            navigationBarStyle = if (lightIcons) SystemBarStyle.dark(transparent)
                                 else SystemBarStyle.light(transparent, transparent)
                         )
                     }
@@ -168,6 +172,7 @@ class MainActivity : FragmentActivity() {
                             isLocked = locked == true,
                             pendingCallReminder = pendingCallReminder,
                             onConsumeCallReminder = { pendingCallReminder = null },
+                            onForceDarkStatusBar = { forceDarkStatusBar = it },
                             onLargeText = appViewModel::setLargeText,
                             onSaveSeniorQuestion = appViewModel::saveSeniorVoiceQuestion,
                             onReadNextDose = {
@@ -208,6 +213,7 @@ private fun ULSCareApp(
     isLocked : Boolean = false,
     pendingCallReminder : PendingCallReminder? = null,
     onConsumeCallReminder : () -> Unit = {},
+    onForceDarkStatusBar : (Boolean) -> Unit = {},
     onLargeText : (Boolean) -> Unit = {},
     onSaveSeniorQuestion : (text : String, byVoice : Boolean) -> Unit = { _, _ -> },
     onReadNextDose : () -> Unit = {},
@@ -217,6 +223,8 @@ private fun ULSCareApp(
     val backStackLifecycleState = backStackEntry?.lifecycle?.currentStateAsState()?.value
     val isSettled = backStackLifecycleState == Lifecycle.State.RESUMED
     val route = backStackEntry?.destination?.route
+    val forceDarkStatusBar = route == Screen.CallReminder.route || route == Screen.ScanCamera.route
+    LaunchedEffect(forceDarkStatusBar) { onForceDarkStatusBar(forceDarkStatusBar) }
     val currentTab = Tab.fromRoute(route)
     val isBaseScreen = currentTab != null && currentTab in settings.profile.tabs
     val showDock = isBaseScreen || route == Screen.Stock.route
@@ -698,6 +706,7 @@ private fun ULSCareApp(
         CompositionLocalProvider(
             LocalHazeState provides hazeState,
             LocalGlassLiveBlur provides (showDock && isSettled),
+            LocalGlassHighLegibility provides (settings.profile == Profile.SENIOR),
         ) {
             AnimatedVisibility(
                 visible = showDock,

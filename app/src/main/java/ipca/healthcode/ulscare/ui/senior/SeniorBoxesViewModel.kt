@@ -48,7 +48,8 @@ class SeniorBoxesViewModel @Inject constructor(
             val days = med.daysRemaining()
             val stockText = when {
                 days == null -> "Tem ${med.stockQty} unidades em casa."
-                days <= 1 -> "Atenção: só dá para 1 dia em casa."
+                days <= 0 -> "Atenção: acabou em casa."
+                days == 1 -> "Atenção: só dá para 1 dia em casa."
                 else -> "Dá para $days dias em casa."
             }
             val purposeText = if (med.purpose.isNotBlank()) "Serve para ${med.purpose}. " else ""

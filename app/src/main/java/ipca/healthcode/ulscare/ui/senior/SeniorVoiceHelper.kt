@@ -27,7 +27,7 @@ class SeniorVoiceRecognizer(
             onError("O reconhecimento de voz não está disponível neste telemóvel. Pode escrever abaixo.")
             return
         }
-        stopListening()
+        destroy()
         val sr = runCatching { SpeechRecognizer.createSpeechRecognizer(appContext) }.getOrNull()
         if (sr == null) {
             onError("Não foi possível iniciar o microfone. Pode escrever a sua dúvida abaixo.")

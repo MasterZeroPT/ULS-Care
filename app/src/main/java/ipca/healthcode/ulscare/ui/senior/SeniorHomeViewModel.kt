@@ -70,7 +70,7 @@ class SeniorHomeViewModel @Inject constructor(
                 val next = IntakeRepository.nextDose(todayDoses, nowMins)
                 val taken = todayDoses.count { it.intake?.status == IntakeStatus.TOMADA }
                 val total = todayDoses.size
-                val allDone = total > 0 && todayDoses.all { it.intake != null }
+                val allDone = total > 0 && todayDoses.all { it.intake?.status == IntakeStatus.TOMADA }
 
                 _uiState.value = SeniorHomeViewState(
                     greetingTitle = title,

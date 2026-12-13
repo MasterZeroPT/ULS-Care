@@ -211,18 +211,28 @@ fun Dock(
         label = "plusRot"
     )
     val colors = Uls.colors
+    val backdropFade = if (showMic) {
+        // Sénior (letra grande): fade mais denso atrás da Doca para legibilidade máxima.
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.12f to colors.bg.copy(alpha = 0.84f),
+            0.36f to colors.bg.copy(alpha = 0.97f),
+            0.55f to colors.bg,
+            1f to colors.bg,
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.22f to colors.bg.copy(alpha = 0.65f),
+            0.55f to colors.bg.copy(alpha = 0.95f),
+            0.75f to colors.bg,
+            1f to colors.bg,
+        )
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    0.22f to colors.bg.copy(alpha = 0.65f),
-                    0.55f to colors.bg.copy(alpha = 0.95f),
-                    0.75f to colors.bg,
-                    1f to colors.bg,
-                )
-            )
+            .background(backdropFade)
             .padding(top = 18.dp)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 16.dp)

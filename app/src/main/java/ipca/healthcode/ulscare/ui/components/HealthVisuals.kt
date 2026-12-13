@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ipca.healthcode.ulscare.R
+import ipca.healthcode.ulscare.ui.theme.FixedTextSize
 import ipca.healthcode.ulscare.ui.theme.SquircleShape
 import ipca.healthcode.ulscare.ui.theme.ULSCareTheme
 import ipca.healthcode.ulscare.ui.theme.Uls
@@ -332,15 +333,20 @@ fun MedBoxArt(
             }
         }
         if (strength.isNotBlank()) {
-            Text(
-                text = strength,
-                style = Uls.type.tab.copy(fontSize = (width.value * 0.105f).sp, fontWeight = FontWeight.Bold),
-                color = bandColor,
-                maxLines = 1,
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = width * 0.14f, bottom = height * 0.25f)
-            )
+            ) {
+                FixedTextSize {
+                    Text(
+                        text = strength,
+                        style = Uls.type.tab.copy(fontSize = (width.value * 0.105f).sp, fontWeight = FontWeight.Bold),
+                        color = bandColor,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

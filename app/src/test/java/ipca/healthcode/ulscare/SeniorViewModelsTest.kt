@@ -139,6 +139,13 @@ class SeniorViewModelsTest {
         }
         assertFalse(afterUndo.allDoneToday)
         assertEquals(9, medRepo.getByIdOnce("m1")?.stockQty)
+
+        // Registar segunda toma como NAO_TOMADA não marca allDoneToday = true
+        intakeRepo.register("m1", date = clock.todayDate(), time = "20:00", status = IntakeStatus.NAO_TOMADA)
+        val afterMissed = withTimeout(3_000) {
+            vm.uiState.first { it.currentDose?.intake?.status == IntakeStatus.NAO_TOMADA }
+        }
+        assertFalse(afterMissed.allDoneToday)
     }
 
     @Test
@@ -191,6 +198,9 @@ class SeniorViewModelsTest {
         assertTrue(medSpeech.contains("caixa castanha"))
         assertTrue(medSpeech.contains("Tensão arterial"))
         assertTrue(medSpeech.contains("só dá para 1 dia"))
+
+        val emptyMedSpeech = SeniorBoxesViewModel.medicationSpeech(activeMed.copy(stockQty = 0))
+        assertTrue(emptyMedSpeech.contains("acabou em casa"))
     }
 
     @Test
